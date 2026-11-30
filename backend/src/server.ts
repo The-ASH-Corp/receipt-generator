@@ -8,6 +8,7 @@ import studentRoutes from './routes/studentRoutes';
 import paymentRoutes from './routes/paymentRoutes';
 import settingsRoutes from './routes/settingsRoutes';
 import courseRoutes from './routes/courseRoutes';
+import clientBillingRoutes from './routes/clientBillingRoutes';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware';
 
 dotenv.config();
@@ -41,6 +42,7 @@ app.use('/api/students', studentRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/courses', courseRoutes);
+app.use('/api/client-billing', clientBillingRoutes);
 
 // Error Middleware
 app.use(notFoundHandler);

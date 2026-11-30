@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -9,8 +9,25 @@ import {
   Menu,
   X,
   ShieldCheck,
+  ArrowRightLeft,
+  FileText,
+  Receipt,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+
+const BillingSwitch: React.FC<{ destination: string; onClick: () => void }> = ({
+  destination,
+  onClick,
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="inline-flex items-center gap-2 rounded-lg border border-indigo-700 bg-indigo-900 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+  >
+    <ArrowRightLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+    Switch to {destination}
+  </button>
+);
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -19,9 +36,48 @@ const NAV_ITEMS = [
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
 
+const CLIENT_NAV_ITEMS = [
+  { to: '/client-billing', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/client-billing/clients', label: 'Clients', icon: Users, end: true },
+  { to: '/client-billing/bills', label: 'Bills', icon: FileText, end: true },
+  { to: '/client-billing/generate', label: 'Generate Bill', icon: Receipt, end: true },
+];
+
 export const AdminLayout: React.FC = () => {
   const { admin, settings, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isClientBilling = pathname === '/client-billing' || pathname.startsWith('/client-billing/');
+  const destination = isClientBilling ? 'Student Billing' : 'Client Bill Generator';
+  const navItems = isClientBilling ? CLIENT_NAV_ITEMS : NAV_ITEMS;
+  const switchDialog = useRef<HTMLDialogElement>(null);
+  const cancelSwitchButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isClientBilling) return;
+
+    const previousTitle = document.title;
+    document.title = 'Client Billing Manager';
+
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [isClientBilling]);
+
+  useEffect(() => {
+    if (switchDialog.current?.open) switchDialog.current.close();
+  }, [pathname]);
+
+  const requestSwitch = () => {
+    switchDialog.current?.showModal();
+    cancelSwitchButton.current?.focus();
+  };
+
+  const confirmSwitch = () => {
+    switchDialog.current?.close();
+    setMobileMenuOpen(false);
+    navigate(isClientBilling ? '/' : '/client-billing');
+  };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
@@ -37,25 +93,28 @@ export const AdminLayout: React.FC = () => {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-indigo-950 text-white shadow-xl z-30">
         {/* Brand Header */}
-        <div className="flex items-center gap-3 px-6 py-5 border-b border-indigo-900/80">
-          <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0 overflow-hidden p-1">
-            <img
-              src="/ash-academy-logo.png"
-              alt="Ash Academy Logo"
-              className="w-full h-full object-contain"
-            />
+        <div className="space-y-3 px-6 py-5 border-b border-indigo-900/80">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0 overflow-hidden p-1">
+              <img
+                src="/ash-academy-logo.png"
+                alt="Ash Academy Logo"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-heading text-base font-bold tracking-tight text-white truncate">
+                ASH BILLING
+              </h1>
+              <p className="text-xs text-indigo-300 truncate">{settings.academyName}</p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="font-heading text-base font-bold tracking-tight text-white truncate">
-             ASH BILLING
-            </h1>
-            <p className="text-xs text-indigo-300 truncate">{settings.academyName}</p>
-          </div>
+          <BillingSwitch destination={destination} onClick={requestSwitch} />
         </div>
 
         {/* Navigation Links */}
         <nav className="flex-1 px-3.5 py-6 space-y-1.5 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -110,7 +169,13 @@ export const AdminLayout: React.FC = () => {
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="font-bold text-sm">Student Fee Manager</span>
+          <div className="space-y-1.5">
+            <div>
+              <p className="font-bold text-sm">ASH BILLING</p>
+              <p className="text-xs text-indigo-300">{settings.academyName}</p>
+            </div>
+            <BillingSwitch destination={destination} onClick={requestSwitch} />
+          </div>
         </div>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -133,7 +198,7 @@ export const AdminLayout: React.FC = () => {
               </button>
             </div>
             <nav className="flex-1 py-4 space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -165,6 +230,37 @@ export const AdminLayout: React.FC = () => {
           </div>
         </div>
       )}
+
+      <dialog
+        ref={switchDialog}
+        aria-labelledby="billing-switch-title"
+        aria-describedby="billing-switch-description"
+        className="w-11/12 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl backdrop:bg-slate-900/50"
+      >
+        <h2 id="billing-switch-title" className="font-heading text-lg font-bold text-indigo-900">
+          Switch to {destination}?
+        </h2>
+        <p id="billing-switch-description" className="mt-2 text-sm text-slate-600">
+          Continuing opens the other billing dashboard. Any unsaved changes on this page will be lost.
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            ref={cancelSwitchButton}
+            onClick={() => switchDialog.current?.close()}
+            className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={confirmSwitch}
+            className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
+          >
+            Switch
+          </button>
+        </div>
+      </dialog>
 
       {/* Logout Confirmation Modal */}
       {showLogoutConfirm && (

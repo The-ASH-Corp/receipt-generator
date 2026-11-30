@@ -1,13 +1,18 @@
 import { isAxiosError } from 'axios';
 import { format } from 'date-fns';
+import { CalendarDays, Check, IndianRupee, Receipt } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useToast } from '../hooks/useToast';
 import { clientBillingApi } from '../services/clientBillingApi';
 import type { ClientBill } from '../services/clientBillingApi';
 import { formatCurrency } from '../utils/formatters';
-
-const fieldClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm';
+import {
+  billingDialogFieldIconClass,
+  billingDialogInputClass,
+  billingDialogTriggerClass,
+  ClientBillingFormDialog,
+} from './ClientBillingFormDialog';
 
 export function RecordClientPaymentModal({
   invoice,
@@ -18,12 +23,22 @@ export function RecordClientPaymentModal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const paymentId = useRef('');
-  const titleId = useId();
+  const amountInput = useRef<HTMLInputElement>(null);
+  const amountErrorId = useId();
+  const balanceLabelId = useId();
   const { showToast } = useToast();
   const [paymentDate, setPaymentDate] = useState('');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const amountInRupees = Number(amount);
+  const amountInPaise = Math.round(amountInRupees * 100);
+  const exceedsBalance = amountInRupees > invoice.balanceInPaise / 100;
+  const remainingBalanceInPaise = !exceedsBalance && Number.isSafeInteger(amountInPaise) &&
+    amountInPaise > 0 && amountInRupees === amountInPaise / 100
+    ? invoice.balanceInPaise - amountInPaise
+    : null;
 
   const open = () => {
     paymentId.current = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
@@ -33,18 +48,19 @@ export function RecordClientPaymentModal({
     setAmount('');
     setError('');
     dialog.current?.showModal();
+    amountInput.current?.focus();
   };
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || remainingBalanceInPaise === null) return;
 
     setSaving(true);
     setError('');
     try {
       const updated = await clientBillingApi.recordPayment(invoice._id, {
         paymentId: paymentId.current,
-        amountInPaise: Math.round(Number(amount) * 100),
+        amountInPaise,
         paymentDate,
       });
       dialog.current?.close();
@@ -69,28 +85,37 @@ export function RecordClientPaymentModal({
   return (
     <>
       {invoice.balanceInPaise > 0 && (
-        <button
-          type="button"
-          onClick={open}
-          className="min-h-11 w-full rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 sm:w-auto"
-        >
+        <button type="button" aria-haspopup="dialog" onClick={open} className={billingDialogTriggerClass}>
+          <Receipt aria-hidden="true" className="h-4 w-4 text-indigo-200" />
           Record Payment
         </button>
       )}
-      <dialog
-        ref={dialog}
-        aria-labelledby={titleId}
-        onCancel={(event) => { if (saving) event.preventDefault(); }}
-        className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl backdrop:bg-slate-900/60 sm:p-6"
+      <ClientBillingFormDialog
+        dialogRef={dialog}
+        title="Record Payment"
+        icon={Receipt}
+        submitLabel="Save Payment"
+        submitIcon={Check}
+        saving={saving}
+        error={error}
+        onSubmit={save}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-indigo-900">Record Payment</h2>
-        <p className="mb-4 mt-1 break-words text-sm text-slate-600">
-          {invoice.invoiceNumber} · {invoice.clientName} · Balance due {formatCurrency(invoice.balanceInPaise / 100)}
-        </p>
-        <form onSubmit={save} className="space-y-4">
-          <label className="block text-sm font-medium">
-            Amount received (INR)
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 sm:col-span-2">
+          <div className="min-w-0 break-words">
+            <p className="text-sm font-semibold text-indigo-950">{invoice.clientName}</p>
+            <p className="mt-0.5 text-xs text-indigo-800">Invoice {invoice.invoiceNumber}</p>
+          </div>
+          <dl className="min-w-0 break-words">
+            <dt className="text-xs font-medium text-indigo-800">Balance due</dt>
+            <dd className="text-lg font-bold tabular-nums text-indigo-950">{formatCurrency(invoice.balanceInPaise / 100)}</dd>
+          </dl>
+        </div>
+        <label className="min-w-0 text-sm font-semibold text-slate-800">
+          Amount received (INR) <span aria-hidden="true" className="text-indigo-600">*</span>
+          <span className="relative mt-1.5 block">
+            <IndianRupee aria-hidden="true" className={billingDialogFieldIconClass} />
             <input
+              ref={amountInput}
               name="amount"
               type="number"
               inputMode="decimal"
@@ -100,42 +125,41 @@ export function RecordClientPaymentModal({
               step="0.01"
               value={amount}
               onChange={(event) => setAmount(event.currentTarget.value)}
-              disabled={saving}
-              className={fieldClass}
+              aria-invalid={exceedsBalance || undefined}
+              aria-describedby={exceedsBalance ? amountErrorId : undefined}
+              className={billingDialogInputClass}
             />
-          </label>
-          <label className="block text-sm font-medium">
-            Payment date
+          </span>
+          {exceedsBalance && (
+            <span id={amountErrorId} className="mt-1.5 block text-xs text-rose-700">
+              Amount cannot exceed the balance due.
+            </span>
+          )}
+        </label>
+        <label className="min-w-0 text-sm font-semibold text-slate-800">
+          Payment date <span aria-hidden="true" className="text-indigo-600">*</span>
+          <span className="relative mt-1.5 block">
+            <CalendarDays aria-hidden="true" className={billingDialogFieldIconClass} />
             <input
               name="paymentDate"
               type="date"
               required
               value={paymentDate}
               onChange={(event) => setPaymentDate(event.currentTarget.value)}
-              disabled={saving}
-              className={fieldClass}
+              className={billingDialogInputClass}
             />
-          </label>
-          {error && <p role="alert" className="break-words text-sm text-rose-700">{error}</p>}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-            <button
-              type="button"
-              onClick={() => dialog.current?.close()}
-              disabled={saving}
-              className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-11 rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : 'Save Payment'}
-            </button>
-          </div>
-        </form>
-      </dialog>
+          </span>
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 sm:col-span-2">
+          <span id={balanceLabelId} className="text-sm font-medium text-slate-700">Balance after payment</span>
+          <output
+            aria-labelledby={balanceLabelId}
+            className="font-semibold tabular-nums text-indigo-950"
+          >
+            {remainingBalanceInPaise === null ? '—' : formatCurrency(remainingBalanceInPaise / 100)}
+          </output>
+        </div>
+      </ClientBillingFormDialog>
     </>
   );
 }

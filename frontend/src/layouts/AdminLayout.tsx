@@ -39,8 +39,8 @@ const NAV_ITEMS = [
 const CLIENT_NAV_ITEMS = [
   { to: '/client-billing', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/client-billing/clients', label: 'Clients', icon: Users, end: true },
-  { to: '/client-billing/bills', label: 'Bills', icon: FileText, end: true },
-  { to: '/client-billing/generate', label: 'Generate Bill', icon: Receipt, end: true },
+  { to: '/client-billing/bills', label: 'Invoice History', icon: FileText, end: true },
+  { to: '/client-billing/generate', label: 'Generate Invoice', icon: Receipt, end: true },
 ];
 
 export const AdminLayout: React.FC = () => {

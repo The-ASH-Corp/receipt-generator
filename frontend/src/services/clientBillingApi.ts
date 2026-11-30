@@ -1,3 +1,4 @@
+import type { PaymentStatus } from '../types';
 import { apiClient } from './api';
 
 export interface BillingClient {
@@ -6,17 +7,58 @@ export interface BillingClient {
   email?: string;
 }
 
+export interface ClientPaymentReceipt {
+  id: string;
+  receiptNumber: string;
+  paymentDate: string;
+  amountInPaise: number;
+  balanceAfterInPaise: number;
+}
+
 export interface ClientBill {
   _id: string;
   clientName: string;
   description: string;
   amountInPaise: number;
-  createdAt: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  gstRateBasisPoints: number;
+  gstInPaise: number;
+  discountInPaise: number;
+  advanceInPaise: number;
+  taxableInPaise: number;
+  totalInPaise: number;
+  paidInPaise: number;
+  balanceInPaise: number;
+  paymentStatus: PaymentStatus;
+  receipts: ClientPaymentReceipt[];
+}
+
+export interface ClientInvoiceInput {
+  clientId: string;
+  description: string;
+  amountInPaise: number;
+  invoiceDate: string;
+  gstRateBasisPoints: number;
+  discountInPaise: number;
+  advanceInPaise: number;
 }
 
 interface ClientBillingData {
   clients: BillingClient[];
   bills: ClientBill[];
+}
+
+async function downloadPdf(path: string, filename: string) {
+  const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const clientBillingApi = {
@@ -28,19 +70,21 @@ export const clientBillingApi = {
     const response = await apiClient.post<{ data: BillingClient }>('/client-billing/clients', payload);
     return response.data.data;
   },
-  async createBill(payload: { clientId: string; description: string; amountInPaise: number }) {
+  async createBill(payload: ClientInvoiceInput) {
     const response = await apiClient.post<{ data: ClientBill }>('/client-billing/bills', payload);
     return response.data.data;
   },
-  async downloadBill(id: string) {
-    const response = await apiClient.get<Blob>(`/client-billing/bills/${id}/pdf`, { responseType: 'blob' });
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `bill-${id.toUpperCase()}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async recordPayment(invoiceId: string, payload: { paymentId: string; amountInPaise: number; paymentDate: string }) {
+    const response = await apiClient.post<{ data: ClientBill }>(`/client-billing/bills/${invoiceId}/payments`, payload);
+    return response.data.data;
+  },
+  downloadBill(invoice: ClientBill) {
+    return downloadPdf(`/client-billing/bills/${invoice._id}/pdf`, `invoice-${invoice.invoiceNumber}.pdf`);
+  },
+  downloadReceipt(invoiceId: string, receipt: ClientPaymentReceipt) {
+    return downloadPdf(
+      `/client-billing/bills/${invoiceId}/receipts/${receipt.id}/pdf`,
+      `receipt-${receipt.receiptNumber}.pdf`,
+    );
   },
 };

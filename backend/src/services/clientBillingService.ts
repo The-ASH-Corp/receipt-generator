@@ -187,7 +187,7 @@ export const clientBillingService = {
     if (!receipt) throw new ClientBillingError('not_found', 'Payment receipt not found.');
     return {
       filename: `receipt-${receipt.receiptNumber}.pdf`,
-      document: createClientReceiptPdf(invoice, receipt),
+      document: createClientReceiptPdf(invoice, receipt, await getInstitutionSettings()),
     };
   },
 };

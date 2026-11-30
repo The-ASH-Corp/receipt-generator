@@ -1,21 +1,55 @@
-import PDFDocument from 'pdfkit';
-import { formatInvoiceAmount } from './clientInvoiceService';
+import type { ISettings } from '../models/Settings';
+import {
+  billingPdfTheme,
+  createClientBillingPdf,
+  formatBillingPdfAmount,
+  formatBillingPdfDate,
+} from './clientBillingPdf';
 import type { presentClientInvoice, StoredInvoice } from './clientInvoiceService';
 
 type Receipt = ReturnType<typeof presentClientInvoice<StoredInvoice>>['receipts'][number];
 type ReceiptInvoice = { invoiceNumber: string; clientName: string; clientEmail?: string | null };
 
-export function createClientReceiptPdf(invoice: ReceiptInvoice, receipt: Receipt) {
-  const doc = new PDFDocument({ size: 'A4', margin: 48 });
-  doc.font('Helvetica-Bold').fontSize(23).text('ASH BILLING');
-  doc.fontSize(15).text('Payment Receipt').moveDown();
-  doc.font('Helvetica').fontSize(11)
-    .text(`Receipt number: ${receipt.receiptNumber}`)
-    .text(`Invoice number: ${invoice.invoiceNumber}`)
-    .text(`Payment date: ${receipt.paymentDate}`).moveDown()
-    .text(`Received from: ${invoice.clientName}`);
-  if (invoice.clientEmail) doc.text(invoice.clientEmail);
-  doc.moveDown().font('Helvetica-Bold').text(`Amount received: ${formatInvoiceAmount(receipt.amountInPaise)}`);
-  doc.font('Helvetica').text(`Balance after payment: ${formatInvoiceAmount(receipt.balanceAfterInPaise)}`);
+export function createClientReceiptPdf(invoice: ReceiptInvoice, receipt: Receipt, settings: ISettings | null) {
+  const { ink, muted, margin } = billingPdfTheme;
+  const { doc, contentWidth, drawHeader, line, drawTotals, drawFooter } =
+    createClientBillingPdf(`Payment Receipt ${receipt.receiptNumber}`, settings);
+
+  drawHeader({
+    title: 'RECEIPT',
+    fromLabel: 'ISSUED BY',
+    toLabel: 'RECEIVED FROM',
+    recipient: [invoice.clientName, invoice.clientEmail].filter(Boolean).join('\n'),
+    metadata: `Number: ${receipt.receiptNumber}\nInvoice: ${invoice.invoiceNumber}\nPayment date: ${formatBillingPdfDate(receipt.paymentDate)}`,
+  });
+
+  const tableTop = 263;
+  const tableBottom = 425;
+  const descriptionX = margin + 6;
+  const amountWidth = contentWidth - 12;
+  line(tableTop, ink, 1.6);
+  doc.fillColor(ink).font('Helvetica-Bold').fontSize(9)
+    .text('DESCRIPTION', descriptionX, tableTop + 15, { width: 300 })
+    .text('AMOUNT', descriptionX, tableTop + 15, { width: amountWidth, align: 'right' });
+  line(tableTop + 36);
+
+  doc.font('Helvetica').fontSize(10.5)
+    .text(receipt.id === 'advance' ? 'Advance payment' : 'Invoice payment', descriptionX, tableTop + 47, { width: 300 })
+    .text(formatBillingPdfAmount(receipt.amountInPaise), descriptionX, tableTop + 47, {
+      width: amountWidth, align: 'right',
+    });
+  for (let y = tableTop + 69; y < tableBottom - 8; y += 34) line(y);
+  line(tableBottom, ink, 1.6);
+
+  const totalsTop = tableBottom + 24;
+  doc.fillColor(ink).font('Helvetica-Bold').fontSize(10).text('PAYMENT STATUS', descriptionX, totalsTop);
+  doc.fillColor(muted).font('Helvetica').fontSize(11)
+    .text(receipt.balanceAfterInPaise === 0 ? 'Paid in full' : 'Partial payment', descriptionX, totalsTop + 21);
+  drawTotals(totalsTop, [
+    ['Previous balance', receipt.balanceAfterInPaise + receipt.amountInPaise],
+    ['Balance after payment', receipt.balanceAfterInPaise],
+  ], 'AMOUNT RECEIVED', receipt.amountInPaise);
+
+  drawFooter(0, 1);
   return doc;
 }

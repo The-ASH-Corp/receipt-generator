@@ -9,6 +9,25 @@ export interface BillingClient {
   address?: string;
 }
 
+export interface ClientListQuery {
+  search: string;
+  address: 'all' | 'with' | 'without';
+  contact: 'all' | 'complete' | 'missing';
+  page: number;
+}
+
+interface PageInfo {
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface InvoiceListQuery {
+  search: string;
+  paymentStatus: 'all' | PaymentStatus;
+  page: number;
+}
+
 export interface ClientPaymentReceipt {
   id: string;
   receiptNumber: string;
@@ -77,6 +96,18 @@ async function downloadPdf(path: string, filename: string) {
 export const clientBillingApi = {
   async list(signal: AbortSignal) {
     const response = await apiClient.get<{ data: ClientBillingData }>('/client-billing', { signal });
+    return response.data.data;
+  },
+  async listClients(params: ClientListQuery, signal: AbortSignal) {
+    const response = await apiClient.get<{ data: PageInfo & { clients: BillingClient[] } }>(
+      '/client-billing/clients', { params, signal },
+    );
+    return response.data.data;
+  },
+  async listInvoices(params: InvoiceListQuery, signal: AbortSignal) {
+    const response = await apiClient.get<{ data: PageInfo & { bills: ClientBill[] } }>(
+      '/client-billing/bills', { params, signal },
+    );
     return response.data.data;
   },
   async createClient(payload: { name: string; email: string; phone: string; address?: string }) {

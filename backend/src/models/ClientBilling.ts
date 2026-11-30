@@ -1,11 +1,15 @@
 import { model, Schema } from 'mongoose';
 
-export const BillingClient = model('BillingClient', new Schema({
+const billingClientSchema = new Schema({
   name: { type: String, required: true, trim: true, maxlength: 150 },
   email: { type: String, required: true, trim: true, maxlength: 254 },
   phone: { type: String, required: true, trim: true, maxlength: 32 },
   address: { type: String, trim: true, maxlength: 500 },
-}, { timestamps: true }));
+}, { timestamps: true });
+
+billingClientSchema.index({ name: 1, _id: 1 }, { collation: { locale: 'en', strength: 2 } });
+
+export const BillingClient = model('BillingClient', billingClientSchema);
 
 const paymentSchema = new Schema({
   amountInPaise: { type: Number, required: true, min: 1 },
@@ -19,7 +23,7 @@ const serviceItemSchema = new Schema({
   unitPriceInPaise: { type: Number, required: true, min: 0, max: 99999999999 },
 }, { _id: false });
 
-export const ClientBill = model('ClientBill', new Schema({
+const clientBillSchema = new Schema({
   clientId: { type: Schema.Types.ObjectId, ref: 'BillingClient', required: true },
   clientName: { type: String, required: true },
   clientEmail: String,
@@ -33,4 +37,8 @@ export const ClientBill = model('ClientBill', new Schema({
   discountInPaise: Number,
   advanceInPaise: Number,
   payments: { type: [paymentSchema], default: undefined },
-}, { timestamps: true }));
+}, { timestamps: true });
+
+clientBillSchema.index({ createdAt: -1, _id: -1 });
+
+export const ClientBill = model('ClientBill', clientBillSchema);

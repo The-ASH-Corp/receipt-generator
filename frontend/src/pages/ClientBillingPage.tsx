@@ -4,18 +4,14 @@ import { Link } from 'react-router-dom';
 import { AddClientModal } from '../components/AddClientModal';
 import { ClientInvoiceForm } from '../components/ClientInvoiceForm';
 import { ClientPaymentReceipts } from '../components/ClientPaymentReceipts';
-import { InvoiceBreakdown } from '../components/InvoiceBreakdown';
 import { RecentClientBillingActivity } from '../components/RecentClientBillingActivity';
 import { RecordClientPaymentModal } from '../components/RecordClientPaymentModal';
-import { PaymentStatusBadge } from '../components/StatusBadge';
 import { useToast } from '../hooks/useToast';
 import { BillingClient, ClientBill, clientBillingApi } from '../services/clientBillingApi';
-import { formatCurrency, formatDate } from '../utils/formatters';
+import { formatCurrency } from '../utils/formatters';
 
 const TITLES = {
   dashboard: 'Client Billing Dashboard',
-  clients: 'Clients',
-  bills: 'Invoice History',
   generate: 'Generate Client Invoice',
 };
 
@@ -52,13 +48,6 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
     showToast(`Invoice ${invoice.invoiceNumber} created.`);
   };
 
-  const updateInvoiceInHistory = (invoice: ClientBill) => {
-    setData((previous) => previous && {
-      ...previous,
-      bills: previous.bills.map((bill) => bill._id === invoice._id ? invoice : bill),
-    });
-  };
-
   const download = async (bill: ClientBill) => {
     try {
       await clientBillingApi.downloadBill(bill);
@@ -83,7 +72,6 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
             <FilePlus2 aria-hidden="true" className="h-4 w-4 text-indigo-300" /> Generate Invoice
           </Link>
         )}
-        {data && section === 'clients' && <AddClientModal onCreated={addClientToList} />}
         {section === 'generate' && (
           <Link to="/client-billing/bills" className={historyLinkClass}>Invoice History</Link>
         )}
@@ -146,25 +134,6 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
         </>
       )}
 
-      {data && section === 'clients' && (
-        <div className={panelClass}>
-          {data.clients.length === 0 ? (
-            <p className="text-sm text-slate-600">No clients yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-200">
-              {data.clients.map((client) => (
-                <li key={client._id} className="break-words py-3">
-                  <p className="text-sm font-semibold">{client.name}</p>
-                  {client.email && <p className="text-sm text-slate-600">{client.email}</p>}
-                  {client.phone && <p className="text-sm text-slate-600">{client.phone}</p>}
-                  {client.address && <p className="whitespace-pre-wrap text-sm text-slate-600">{client.address}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
       {data && section === 'generate' && (
         data.clients.length === 0 ? (
           <div className={panelClass}>
@@ -190,55 +159,6 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
             )}
             <ClientInvoiceForm clients={data.clients} onCreated={handleInvoiceCreated} />
           </>
-        )
-      )}
-
-      {data && section === 'bills' && (
-        data.bills.length === 0 ? (
-          <p className={`${panelClass} text-sm text-slate-600`}>No invoices issued yet.</p>
-        ) : (
-          <ul className="space-y-3">
-            {data.bills.map((bill) => (
-              <li key={bill._id} className={panelClass}>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 space-y-1 break-words">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <h2 className="text-sm font-semibold text-indigo-950">{bill.invoiceNumber}</h2>
-                      <PaymentStatusBadge status={bill.paymentStatus} />
-                    </div>
-                    <p className="text-sm font-medium">{bill.clientName}</p>
-                    <p className="text-sm text-slate-600">
-                      <time dateTime={bill.invoiceDate}>{formatDate(`${bill.invoiceDate}T00:00:00`)}</time>
-                      {' · Total '}{formatCurrency(bill.totalInPaise / 100)}
-                      {' · Balance '}{formatCurrency(bill.balanceInPaise / 100)}
-                    </p>
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-2 sm:items-end">
-                    <RecordClientPaymentModal invoice={bill} onInvoiceUpdated={updateInvoiceInHistory} />
-                    <button type="button" className={historyLinkClass} onClick={() => download(bill)}>Download Invoice</button>
-                  </div>
-                </div>
-                <details className="mt-3 border-t border-slate-200 pt-3">
-                  <summary className="cursor-pointer text-sm font-semibold text-indigo-800">Invoice details</summary>
-                  <ul className="my-3 divide-y divide-slate-200">
-                    {bill.items.map((item, index) => (
-                      <li key={index} className="flex flex-wrap items-start justify-between gap-2 py-2 text-sm">
-                        <div className="min-w-0">
-                          <p className="whitespace-pre-wrap break-words font-medium text-slate-800">{item.description}</p>
-                          <p className="text-slate-600">{item.quantity} × {formatCurrency(item.unitPriceInPaise / 100)}</p>
-                        </div>
-                        <p className="font-semibold text-indigo-900">{formatCurrency(item.lineTotalInPaise / 100)}</p>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="max-w-sm">
-                    <InvoiceBreakdown invoice={bill} />
-                  </div>
-                </details>
-                <ClientPaymentReceipts invoice={bill} />
-              </li>
-            ))}
-          </ul>
         )
       )}
     </section>

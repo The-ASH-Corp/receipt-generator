@@ -4,6 +4,8 @@ import { useId, useRef, useState } from 'react';
 import { useToast } from '../hooks/useToast';
 import { BillingClient, clientBillingApi } from '../services/clientBillingApi';
 
+const fieldClass = 'mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm';
+
 export function AddClientModal({ onCreated }: { onCreated: (client: BillingClient) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -25,10 +27,12 @@ export function AddClientModal({ onCreated }: { onCreated: (client: BillingClien
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get('name') ?? '').trim();
     const email = String(fields.get('email') ?? '').trim();
+    const phone = String(fields.get('phone') ?? '').trim();
+    const address = String(fields.get('address') ?? '').trim();
     setError('');
     setSaving(true);
     try {
-      const client = await clientBillingApi.createClient({ name, email });
+      const client = await clientBillingApi.createClient({ name, email, phone, address: address || undefined });
       dialog.current?.close();
       onCreated(client);
       showToast('Client added.');
@@ -65,17 +69,39 @@ export function AddClientModal({ onCreated }: { onCreated: (client: BillingClien
               required
               maxLength={150}
               autoComplete="name"
-              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
+              className={fieldClass}
             />
           </label>
           <label className="block text-sm font-medium">
-            Email (optional)
+            Email
             <input
               name="email"
               type="email"
+              required
               maxLength={254}
               autoComplete="email"
-              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
+              className={fieldClass}
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Phone
+            <input
+              name="phone"
+              type="tel"
+              required
+              maxLength={32}
+              autoComplete="tel"
+              className={fieldClass}
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Address (optional)
+            <textarea
+              name="address"
+              rows={2}
+              maxLength={500}
+              autoComplete="street-address"
+              className={fieldClass}
             />
           </label>
           {error && <p role="alert" className="break-words text-sm text-rose-700">{error}</p>}

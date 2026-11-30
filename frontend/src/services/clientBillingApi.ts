@@ -5,23 +5,37 @@ export interface BillingClient {
   _id: string;
   name: string;
   email?: string;
+  phone?: string;
+  address?: string;
 }
 
 export interface ClientPaymentReceipt {
   id: string;
   receiptNumber: string;
   paymentDate: string;
+  createdAt: string | null;
   amountInPaise: number;
   balanceAfterInPaise: number;
+}
+
+export interface ClientInvoiceItemInput {
+  description: string;
+  quantity: number;
+  unitPriceInPaise: number;
+}
+
+export interface ClientInvoiceItem extends ClientInvoiceItemInput {
+  lineTotalInPaise: number;
 }
 
 export interface ClientBill {
   _id: string;
   clientName: string;
-  description: string;
+  items: ClientInvoiceItem[];
   amountInPaise: number;
   invoiceNumber: string;
   invoiceDate: string;
+  createdAt: string;
   gstRateBasisPoints: number;
   gstInPaise: number;
   discountInPaise: number;
@@ -36,8 +50,7 @@ export interface ClientBill {
 
 export interface ClientInvoiceInput {
   clientId: string;
-  description: string;
-  amountInPaise: number;
+  items: ClientInvoiceItemInput[];
   invoiceDate: string;
   gstRateBasisPoints: number;
   discountInPaise: number;
@@ -66,7 +79,7 @@ export const clientBillingApi = {
     const response = await apiClient.get<{ data: ClientBillingData }>('/client-billing', { signal });
     return response.data.data;
   },
-  async createClient(payload: { name: string; email: string }) {
+  async createClient(payload: { name: string; email: string; phone: string; address?: string }) {
     const response = await apiClient.post<{ data: BillingClient }>('/client-billing/clients', payload);
     return response.data.data;
   },

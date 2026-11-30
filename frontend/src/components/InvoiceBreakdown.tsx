@@ -9,7 +9,7 @@ type InvoiceAmounts = Pick<ClientBill, 'amountInPaise' | 'discountInPaise' | 'ta
 export function InvoiceBreakdown({ invoice }: { invoice: InvoiceAmounts }) {
   const paidInPaise = invoice.paidInPaise ?? invoice.advanceInPaise;
   const rows: Array<[string, number]> = [
-    ['Service amount', invoice.amountInPaise],
+    ['Service subtotal', invoice.amountInPaise],
     ['Discount', invoice.discountInPaise],
     ['Taxable amount', invoice.taxableInPaise],
     [`GST (${invoice.gstRateBasisPoints / 100}%)`, invoice.gstInPaise],

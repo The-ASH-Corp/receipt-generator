@@ -8,7 +8,10 @@ import { getInstitutionSettings } from '../services/dataStore';
 import {
   calculateGstInPaise,
   isInvoiceDate,
+  MAX_SERVICE_AMOUNT_IN_PAISE,
+  MAX_SERVICE_ITEMS,
   nextInvoiceNumber,
+  parseServiceItems,
   presentClientInvoice,
 } from '../services/clientInvoiceService';
 
@@ -21,7 +24,7 @@ router.get('/', async (_req, res, next) => {
   try {
     const [clients, bills] = await Promise.all([
       BillingClient.find().sort({ name: 1 }).lean(),
-      ClientBill.find().sort({ createdAt: -1 }).lean(),
+      ClientBill.find().sort({ createdAt: -1, _id: -1 }).lean(),
     ]);
     res.json({ success: true, data: { clients, bills: bills.map(presentClientInvoice) } });
   } catch (error) {
@@ -31,15 +34,26 @@ router.get('/', async (_req, res, next) => {
 
 router.post('/clients', async (req, res, next) => {
   try {
-    const { name, email } = req.body ?? {};
-    if (typeof name !== 'string' || !name.trim() || name.trim().length > 150 ||
-        (email !== undefined && (typeof email !== 'string' || email.length > 254 ||
-          (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))))) {
-      res.status(400).json({ success: false, message: 'Enter a client name and a valid optional email.' });
+    const { name, email, phone, address } = req.body ?? {};
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 150) {
+      res.status(400).json({ success: false, message: 'Enter a client name.' });
+      return;
+    }
+    if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+      return;
+    }
+    if (typeof phone !== 'string' || phone.trim().length > 32 || !/^\+?[\d ().-]+$/.test(phone.trim()) ||
+        !/^\d{7,15}$/.test(phone.replace(/\D/g, ''))) {
+      res.status(400).json({ success: false, message: 'Enter a valid phone number with 7 to 15 digits.' });
+      return;
+    }
+    if (address !== undefined && (typeof address !== 'string' || address.trim().length > 500)) {
+      res.status(400).json({ success: false, message: 'The address must be 500 characters or fewer.' });
       return;
     }
 
-    const client = await BillingClient.create({ name, email });
+    const client = await BillingClient.create({ name, email, phone, address: address?.trim() || undefined });
     res.status(201).json({ success: true, data: client });
   } catch (error) {
     next(error);
@@ -51,20 +65,33 @@ router.post('/bills', async (req, res, next) => {
     const {
       clientId,
       description,
-      amountInPaise,
+      amountInPaise: legacyAmount,
+      items: inputItems,
       invoiceDate = new Date().toISOString().slice(0, 10),
       gstRateBasisPoints = 0,
       discountInPaise = 0,
       advanceInPaise = 0,
     } = req.body ?? {};
-    if (typeof clientId !== 'string' || !Types.ObjectId.isValid(clientId) ||
-        typeof description !== 'string' || !description.trim() || description.trim().length > 1000 ||
-        !Number.isSafeInteger(amountInPaise) || amountInPaise < 1 || amountInPaise > 99999999999 ||
-        !isInvoiceDate(invoiceDate)) {
+    if (typeof clientId !== 'string' || !Types.ObjectId.isValid(clientId) || !isInvoiceDate(invoiceDate)) {
       res.status(400).json({
         success: false,
-        message: 'Choose a client and enter an invoice date, service description, and valid service amount.',
+        message: 'Choose a client and enter a valid invoice date.',
       });
+      return;
+    }
+    const items = parseServiceItems(inputItems === undefined
+      ? [{ description, quantity: 1, unitPriceInPaise: legacyAmount }]
+      : inputItems);
+    if (!items) {
+      res.status(400).json({
+        success: false,
+        message: `Enter 1 to ${MAX_SERVICE_ITEMS} service items with a description, a whole-number quantity, and a valid unit price.`,
+      });
+      return;
+    }
+    const amountInPaise = items.reduce((sum, item) => sum + item.quantity * item.unitPriceInPaise, 0);
+    if (!Number.isSafeInteger(amountInPaise) || amountInPaise < 1 || amountInPaise > MAX_SERVICE_AMOUNT_IN_PAISE) {
+      res.status(400).json({ success: false, message: 'The service subtotal must be between INR 0.01 and INR 99,99,99,999.99.' });
       return;
     }
     if (!Number.isSafeInteger(gstRateBasisPoints) || gstRateBasisPoints < 0 || gstRateBasisPoints > 10000) {
@@ -93,7 +120,7 @@ router.post('/bills', async (req, res, next) => {
       clientId,
       clientName: client.name,
       clientEmail: client.email,
-      description,
+      items,
       amountInPaise,
       invoiceNumber: await nextInvoiceNumber(),
       invoiceDate,
@@ -139,7 +166,7 @@ router.post('/bills/:id/payments', async (req, res, next) => {
           ],
         },
       },
-      { $push: { payments: { _id: id, amountInPaise, paymentDate } } },
+      { $push: { payments: { _id: id, amountInPaise, paymentDate, createdAt: new Date() } } },
       { new: true, runValidators: true },
     ).lean();
 

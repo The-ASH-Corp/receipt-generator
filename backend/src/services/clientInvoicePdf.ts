@@ -2,12 +2,11 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import type { ISettings } from '../models/Settings';
-import type { presentClientInvoice } from './clientInvoiceService';
+import type { presentClientInvoice, StoredInvoice } from './clientInvoiceService';
 
-type Invoice = ReturnType<typeof presentClientInvoice> & {
+type Invoice = ReturnType<typeof presentClientInvoice<StoredInvoice>> & {
   clientName: string;
   clientEmail?: string | null;
-  description: string;
 };
 
 const ink = '#1b2e30';
@@ -26,7 +25,7 @@ const amount = (paise: number) => `INR ${money.format(paise / 100)}`;
 export function createClientInvoicePdf(invoice: Invoice, settings: ISettings | null) {
   const doc = new PDFDocument({
     size: 'A4',
-    margins: { top: 106, bottom: 68, left: margin, right: margin },
+    margins: { top: 134, bottom: 68, left: margin, right: margin },
     bufferPages: true,
     info: { Title: `Invoice ${invoice.invoiceNumber}`, Author: settings?.academyName || 'Ash Academy' },
   });
@@ -82,26 +81,41 @@ export function createClientInvoicePdf(invoice: Invoice, settings: ISettings | n
     { label: 'TOTAL', x: margin + 397, width: contentWidth - 403, align: 'right' },
   ] as const;
 
-  const tableTop = 263;
-  line(tableTop, ink, 1.6);
-  doc.fillColor(ink).font('Helvetica-Bold').fontSize(9);
-  columns.forEach(({ label, x, width, align }) => {
-    doc.text(label, x, tableTop + 15, { width, align });
-  });
-  line(tableTop + 36);
+  const tableHeader = (top: number) => {
+    line(top, ink, 1.6);
+    doc.fillColor(ink).font('Helvetica-Bold').fontSize(9);
+    columns.forEach(({ label, x, width, align }) => {
+      doc.text(label, x, top + 15, { width, align });
+    });
+    line(top + 36);
+  };
 
-  const rowTop = tableTop + 47;
-  const serviceAmount = amount(invoice.amountInPaise);
-  doc.fillColor(ink).font('Helvetica').fontSize(10.5);
-  [null, '1', serviceAmount, serviceAmount].forEach((value, index) => {
-    if (value === null) return;
-    const { x, width, align } = columns[index];
-    doc.text(value, x, rowTop, { width, align });
+  const tableTop = 263;
+  const pageLimit = height - 68;
+  const descriptionOptions = { width: columns[0].width, lineGap: 3 };
+  tableHeader(tableTop);
+  let rowTop = tableTop + 47;
+  let rowBottom = rowTop;
+  invoice.items.forEach((item, index) => {
+    doc.fillColor(ink).font('Helvetica').fontSize(10.5);
+    const rowHeight = doc.heightOfString(item.description, descriptionOptions);
+    if (index > 0 && rowTop + rowHeight + 9 > pageLimit) {
+      doc.addPage();
+      rowTop = doc.y;
+    }
+    const values = [String(item.quantity), amount(item.unitPriceInPaise), amount(item.lineTotalInPaise)];
+    values.forEach((value, column) => {
+      const { x, width, align } = columns[column + 1];
+      doc.text(value, x, rowTop, { width, align });
+    });
+    doc.text(item.description, columns[0].x, rowTop, descriptionOptions);
+    rowBottom = Math.min(doc.y + 9, pageLimit);
+    rowTop = rowBottom + 11;
+    if (index < invoice.items.length - 1) line(rowBottom);
   });
-  doc.text(invoice.description, columns[0].x, rowTop, { width: columns[0].width, lineGap: 3 });
-  const descriptionPage = doc.bufferedPageRange().count - 1;
-  const rowBottom = doc.y + 9;
-  const tableBottom = Math.min(height - 68, Math.max(rowBottom, descriptionPage === 0 ? 523 : 0));
+
+  const lastServicePage = doc.bufferedPageRange().count - 1;
+  const tableBottom = Math.max(rowBottom, lastServicePage === 0 ? 523 : 0);
   for (let y = rowBottom; y < tableBottom - 8; y += 34) line(y);
   line(tableBottom, ink, 1.6);
 
@@ -156,9 +170,7 @@ export function createClientInvoicePdf(invoice: Invoice, settings: ISettings | n
       doc.fillColor(ink).font('Helvetica-Bold').fontSize(10).text(
         `INVOICE ${invoice.invoiceNumber}`, margin, 68, { width: contentWidth },
       );
-      if (page <= descriptionPage) {
-        doc.font('Helvetica').fontSize(8).text('DESCRIPTION (CONTINUED)', margin + 6, 91);
-      }
+      if (page <= lastServicePage) tableHeader(92);
     }
     if (footer) {
       doc.fillColor(muted).font('Helvetica').fontSize(8).text(footer, margin, height - 50, {

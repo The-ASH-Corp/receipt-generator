@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { FilePlus2, FileText, IndianRupee, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AddClientModal } from '../components/AddClientModal';
 import { ClientInvoiceForm } from '../components/ClientInvoiceForm';
 import { ClientPaymentReceipts } from '../components/ClientPaymentReceipts';
 import { InvoiceBreakdown } from '../components/InvoiceBreakdown';
+import { RecentClientBillingActivity } from '../components/RecentClientBillingActivity';
 import { RecordClientPaymentModal } from '../components/RecordClientPaymentModal';
 import { PaymentStatusBadge } from '../components/StatusBadge';
 import { useToast } from '../hooks/useToast';
@@ -65,10 +67,22 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
     }
   };
 
+  const isDashboard = section === 'dashboard';
+
   return (
-    <section className="min-w-0 space-y-5">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-heading text-2xl font-semibold text-indigo-900 sm:text-3xl">{TITLES[section]}</h1>
+    <section className={`min-w-0 ${isDashboard ? 'space-y-6' : 'space-y-5'}`}>
+      <header className={`flex flex-col sm:flex-row sm:items-center sm:justify-between ${isDashboard ? 'gap-4' : 'gap-3'}`}>
+        <h1 className={`font-heading text-2xl font-semibold text-indigo-900 sm:text-3xl ${isDashboard ? 'tracking-tight' : ''}`}>
+          {TITLES[section]}
+        </h1>
+        {isDashboard && (
+          <Link
+            to="/client-billing/generate"
+            className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-indigo-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-900 sm:self-auto"
+          >
+            <FilePlus2 aria-hidden="true" className="h-4 w-4 text-indigo-300" /> Generate Invoice
+          </Link>
+        )}
         {data && section === 'clients' && <AddClientModal onCreated={addClientToList} />}
         {section === 'generate' && (
           <Link to="/client-billing/bills" className={historyLinkClass}>Invoice History</Link>
@@ -84,27 +98,51 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
           }}>Retry</button>
         </div>
       )}
-      {!data && !loadFailed && <p role="status" className="text-sm text-slate-600">Loading Client Billing…</p>}
+      {!data && !loadFailed && (
+        isDashboard ? (
+          <>
+            <p role="status" className="sr-only">Loading Client Billing…</p>
+            <div aria-hidden="true" className="animate-pulse space-y-6">
+              <div className="grid gap-5 sm:grid-cols-3">
+                {[1, 2, 3].map((card) => (
+                  <div key={card} className="h-32 rounded-2xl border border-slate-200 bg-white" />
+                ))}
+              </div>
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="h-80 rounded-2xl border border-slate-200 bg-white lg:col-span-7" />
+                <div className="h-80 rounded-2xl border border-slate-200 bg-white lg:col-span-5" />
+              </div>
+            </div>
+          </>
+        ) : <p role="status" className="text-sm text-slate-600">Loading Client Billing…</p>
+      )}
 
-      {data && section === 'dashboard' && (
+      {data && isDashboard && (
         <>
-          <dl className="grid gap-4 sm:grid-cols-3">
-            <div className={panelClass}>
-              <dt className="text-sm text-slate-600">Clients</dt>
-              <dd className="mt-1 text-2xl font-semibold text-indigo-900">{data.clients.length}</dd>
-            </div>
-            <div className={panelClass}>
-              <dt className="text-sm text-slate-600">Invoices issued</dt>
-              <dd className="mt-1 text-2xl font-semibold text-indigo-900">{data.bills.length}</dd>
-            </div>
-            <div className={panelClass}>
-              <dt className="text-sm text-slate-600">Total billed</dt>
-              <dd className="mt-1 break-words text-2xl font-semibold text-indigo-900">
-                {formatCurrency(data.bills.reduce((total, bill) => total + bill.totalInPaise, 0) / 100)}
-              </dd>
-            </div>
+          <dl className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            {[
+              { label: 'Total Clients', value: data.clients.length, icon: Users, iconClass: 'bg-indigo-50 text-indigo-700', valueClass: 'text-slate-900' },
+              { label: 'Invoices Issued', value: data.bills.length, icon: FileText, iconClass: 'bg-blue-50 text-blue-700', valueClass: 'text-slate-900' },
+              {
+                label: 'Total Billed',
+                value: formatCurrency(data.bills.reduce((total, bill) => total + bill.totalInPaise, 0) / 100),
+                icon: IndianRupee,
+                iconClass: 'bg-amber-50 text-amber-700',
+                valueClass: 'text-amber-700',
+              },
+            ].map(({ label, value, icon: Icon, iconClass, valueClass }) => (
+              <div key={label} className="flex min-h-32 min-w-0 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+                <dt className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  {label}
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
+                    <Icon aria-hidden="true" className="h-5 w-5" />
+                  </span>
+                </dt>
+                <dd className={`font-heading mt-4 break-words text-2xl font-bold sm:text-3xl ${valueClass}`}>{value}</dd>
+              </div>
+            ))}
           </dl>
-          <Link to="/client-billing/generate" className={buttonClass}>Generate Invoice</Link>
+          <RecentClientBillingActivity bills={data.bills} onDownloadInvoice={download} />
         </>
       )}
 
@@ -118,6 +156,8 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
                 <li key={client._id} className="break-words py-3">
                   <p className="text-sm font-semibold">{client.name}</p>
                   {client.email && <p className="text-sm text-slate-600">{client.email}</p>}
+                  {client.phone && <p className="text-sm text-slate-600">{client.phone}</p>}
+                  {client.address && <p className="whitespace-pre-wrap text-sm text-slate-600">{client.address}</p>}
                 </li>
               ))}
             </ul>
@@ -180,7 +220,17 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
                 </div>
                 <details className="mt-3 border-t border-slate-200 pt-3">
                   <summary className="cursor-pointer text-sm font-semibold text-indigo-800">Invoice details</summary>
-                  <p className="my-3 whitespace-pre-wrap break-words text-sm text-slate-700">{bill.description}</p>
+                  <ul className="my-3 divide-y divide-slate-200">
+                    {bill.items.map((item, index) => (
+                      <li key={index} className="flex flex-wrap items-start justify-between gap-2 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="whitespace-pre-wrap break-words font-medium text-slate-800">{item.description}</p>
+                          <p className="text-slate-600">{item.quantity} × {formatCurrency(item.unitPriceInPaise / 100)}</p>
+                        </div>
+                        <p className="font-semibold text-indigo-900">{formatCurrency(item.lineTotalInPaise / 100)}</p>
+                      </li>
+                    ))}
+                  </ul>
                   <div className="max-w-sm">
                     <InvoiceBreakdown invoice={bill} />
                   </div>

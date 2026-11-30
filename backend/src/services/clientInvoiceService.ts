@@ -2,17 +2,50 @@ import { mongo, Types } from 'mongoose';
 import { CounterModel } from '../models/Counter';
 import type { PaymentStatusType } from '../models/Student';
 
-interface StoredInvoice {
+interface ServiceItem {
+  description: string;
+  quantity: number;
+  unitPriceInPaise: number;
+}
+
+export interface StoredInvoice {
   _id: Types.ObjectId;
   amountInPaise: number;
   createdAt: Date;
+  description?: string | null;
+  items?: ServiceItem[] | null;
   invoiceNumber?: string | null;
   invoiceDate?: string | null;
   gstRateBasisPoints?: number | null;
   gstInPaise?: number | null;
   discountInPaise?: number | null;
   advanceInPaise?: number | null;
-  payments?: Array<{ _id: Types.ObjectId; amountInPaise: number; paymentDate: string }> | null;
+  payments?: Array<{
+    _id: Types.ObjectId;
+    amountInPaise: number;
+    paymentDate: string;
+    createdAt?: Date | null;
+  }> | null;
+}
+
+export const MAX_SERVICE_ITEMS = 100;
+export const MAX_SERVICE_AMOUNT_IN_PAISE = 99999999999;
+
+export function parseServiceItems(input: unknown): ServiceItem[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_SERVICE_ITEMS) return null;
+
+  const items: ServiceItem[] = [];
+  for (const entry of input) {
+    if (!entry || typeof entry !== 'object') return null;
+    const { description, quantity, unitPriceInPaise } = entry;
+    if (typeof description !== 'string' || !description.trim() || description.trim().length > 1000 ||
+        !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 999999 ||
+        !Number.isSafeInteger(unitPriceInPaise) || unitPriceInPaise < 0 ||
+        unitPriceInPaise > MAX_SERVICE_AMOUNT_IN_PAISE) return null;
+
+    items.push({ description: description.trim(), quantity, unitPriceInPaise });
+  }
+  return items;
 }
 
 export const calculateGstInPaise = (taxableInPaise: number, gstRateBasisPoints: number): number =>
@@ -44,6 +77,18 @@ export const nextInvoiceNumber = async (): Promise<string> => {
 };
 
 export const presentClientInvoice = <T extends StoredInvoice>(invoice: T) => {
+  const { items: storedItems, description, ...record } = invoice;
+  const serviceItems = storedItems?.length ? storedItems : [{
+    description: description ?? 'Service',
+    quantity: 1,
+    unitPriceInPaise: invoice.amountInPaise,
+  }];
+  const items = serviceItems.map(({ description, quantity, unitPriceInPaise }) => ({
+    description,
+    quantity,
+    unitPriceInPaise,
+    lineTotalInPaise: quantity * unitPriceInPaise,
+  }));
   const discountInPaise = invoice.discountInPaise ?? 0;
   const gstInPaise = invoice.gstInPaise ?? 0;
   const advanceInPaise = invoice.advanceInPaise ?? 0;
@@ -55,9 +100,15 @@ export const presentClientInvoice = <T extends StoredInvoice>(invoice: T) => {
     id: payment._id.toHexString(),
     amountInPaise: payment.amountInPaise,
     paymentDate: payment.paymentDate,
+    createdAt: payment.createdAt ?? null,
   }));
   if (advanceInPaise > 0) {
-    recordedPayments.unshift({ id: 'advance', amountInPaise: advanceInPaise, paymentDate: invoiceDate });
+    recordedPayments.unshift({
+      id: 'advance',
+      amountInPaise: advanceInPaise,
+      paymentDate: invoiceDate,
+      createdAt: invoice.createdAt,
+    });
   }
 
   let paidInPaise = 0;
@@ -76,7 +127,9 @@ export const presentClientInvoice = <T extends StoredInvoice>(invoice: T) => {
   else if (paidInPaise > 0) paymentStatus = 'Partially Paid';
 
   return {
-    ...invoice,
+    ...record,
+    description: description ?? items[0].description,
+    items,
     invoiceNumber,
     invoiceDate,
     gstRateBasisPoints: invoice.gstRateBasisPoints ?? 0,

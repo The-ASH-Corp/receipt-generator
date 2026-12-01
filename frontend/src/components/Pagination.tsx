@@ -19,7 +19,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   compactOnMobile = false,
 }) => {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const mobilePageClass = compactOnMobile ? 'hidden min-[400px]:inline-block' : '';
+  const arrowClass = `inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40 ${compactOnMobile ? 'min-h-11 min-w-11' : ''}`;
 
   if (totalItems === 0) return null;
 
@@ -44,7 +44,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   };
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-3.5 bg-slate-50/70 border-t border-slate-200/80 text-xs text-slate-600">
+    <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/70 px-3 py-3 text-xs text-slate-600 sm:flex-row sm:px-6">
       <div>
         Showing <span className="font-semibold text-slate-900">{totalItems > 0 ? startIndex + 1 : 0}</span> to{' '}
         <span className="font-semibold text-slate-900">{endIndex}</span> of{' '}
@@ -52,19 +52,20 @@ export const Pagination: React.FC<PaginationProps> = ({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center gap-1.5">
+        <nav aria-label={`${itemName} pagination`} className="flex max-w-full flex-wrap items-center justify-center gap-1.5">
           <button
             type="button"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage <= 1}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-colors"
-            title="Previous Page"
+            className={arrowClass}
+            aria-label="Previous page"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Prev</span>
           </button>
 
-          <div className="flex items-center gap-1">
+          {compactOnMobile && <p className="px-2 font-medium tabular-nums xl:hidden">Page {currentPage} of {totalPages}</p>}
+          <div className={`items-center gap-1 ${compactOnMobile ? 'hidden xl:flex' : 'flex'}`}>
             {getPageNumbers().map((p, idx) =>
               typeof p === 'number' ? (
                 <button
@@ -75,13 +76,13 @@ export const Pagination: React.FC<PaginationProps> = ({
                   className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-semibold transition-colors ${
                     p === currentPage
                       ? 'bg-indigo-950 text-white shadow-xs'
-                      : `text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 ${mobilePageClass}`
+                      : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
                   }`}
                 >
                   {p}
                 </button>
               ) : (
-                <span key={idx} className={`px-1 text-slate-400 font-bold select-none ${mobilePageClass}`}>
+                <span key={idx} className="select-none px-1 font-bold text-slate-400">
                   {p}
                 </span>
               )
@@ -92,13 +93,13 @@ export const Pagination: React.FC<PaginationProps> = ({
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage >= totalPages}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-colors"
-            title="Next Page"
+            className={arrowClass}
+            aria-label="Next page"
           >
             <span className="hidden sm:inline">Next</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
-        </div>
+        </nav>
       )}
     </div>
   );

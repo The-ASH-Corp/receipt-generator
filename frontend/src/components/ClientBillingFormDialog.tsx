@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 import type { FormEventHandler, ReactNode, Ref, RefObject } from 'react';
 
-export const billingDialogInputClass = 'block min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 pl-10 text-base text-slate-900 transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-60 sm:text-sm';
+export const billingDialogInputClass = 'block min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 pl-10 text-base text-slate-900 transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-60';
 export const billingDialogFieldIconClass = 'pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-indigo-500';
 
 export const billingDialogTriggerClass = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-900 sm:w-auto';

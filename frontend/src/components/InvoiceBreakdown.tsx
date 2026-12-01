@@ -21,14 +21,14 @@ export function InvoiceBreakdown({ invoice }: { invoice: InvoiceAmounts }) {
   return (
     <dl className="space-y-2 text-sm">
       {rows.map(([label, amount]) => (
-        <div key={label} className="flex items-baseline justify-between gap-2">
+        <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
           <dt className="text-slate-600">{label}</dt>
-          <dd className="shrink-0 font-medium tabular-nums">{formatCurrency(amount / 100)}</dd>
+          <dd className="min-w-0 font-medium tabular-nums [overflow-wrap:anywhere]">{formatCurrency(amount / 100)}</dd>
         </div>
       ))}
-      <div className="flex items-baseline justify-between gap-2 border-t border-indigo-200 pt-2 font-semibold text-indigo-950">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 border-t border-indigo-200 pt-2 font-semibold text-indigo-950">
         <dt>Balance due</dt>
-        <dd className="shrink-0 tabular-nums">{formatCurrency(invoice.balanceInPaise / 100)}</dd>
+        <dd className="min-w-0 tabular-nums [overflow-wrap:anywhere]">{formatCurrency(invoice.balanceInPaise / 100)}</dd>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <dt className="text-slate-600">Payment status</dt>

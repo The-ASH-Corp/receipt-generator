@@ -74,6 +74,8 @@ After signing in, use **Switch to Client Bill Generator** to open Client Billing
 
 Open **Client Billing → Settings** to edit the company name and upload a PNG or JPEG logo up to 1 MB. Both branches share the name and logo. **Tirur** and **Calicut** each have their own address, email, and phone number. Save with the branch you want to show on client invoices and payment receipts.
 
+Set the optional **Company GSTIN** to show the same GST number in invoice details, receipt previews, and both PDFs for either branch.
+
 Each section uses its own branding and contact settings. **Student Billing → Settings** applies to student fee receipts. **Client Billing → Settings** applies to client invoices and payment receipts. Clearing a client field restores its Client Billing default, and **Use default logo** restores the built-in logo.
 
 ---

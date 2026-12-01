@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { ClientPaymentReceipts } from '../components/ClientPaymentReceipts';
 import { InvoiceBreakdown } from '../components/InvoiceBreakdown';
 import { Pagination } from '../components/Pagination';
@@ -7,16 +8,18 @@ import { RecordClientPaymentModal } from '../components/RecordClientPaymentModal
 import { PaymentStatusBadge } from '../components/StatusBadge';
 import { useBillingList } from '../hooks/useBillingList';
 import { useToast } from '../hooks/useToast';
+import type { ClientBillingSettingsContext } from '../layouts/AdminLayout';
 import { clientBillingApi } from '../services/clientBillingApi';
 import type { ClientBill, InvoiceListQuery } from '../services/clientBillingApi';
 import { formatCurrency, formatDate } from '../utils/formatters';
 
 const initialQuery: InvoiceListQuery = { search: '', paymentStatus: 'all', page: 1 };
-const fieldClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 sm:text-sm';
-const panelClass = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
+const fieldClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600';
+const panelClass = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5';
 const downloadClass = 'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 sm:w-auto';
 
 export function InvoiceHistoryPage() {
+  const { settings } = useOutletContext<ClientBillingSettingsContext>();
   const [query, setQuery] = useState(initialQuery);
   const { result, loading, loadFailed, reload } = useBillingList(clientBillingApi.listInvoices, query);
   const { showToast } = useToast();
@@ -100,7 +103,7 @@ export function InvoiceHistoryPage() {
                 {result.bills.map((bill) => (
                   <li key={bill._id} className={panelClass}>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 space-y-1 break-words">
+                      <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           <h2 className="text-sm font-semibold text-indigo-950">{bill.invoiceNumber}</h2>
                           <PaymentStatusBadge status={bill.paymentStatus} />
@@ -112,18 +115,21 @@ export function InvoiceHistoryPage() {
                           {' · Balance '}{formatCurrency(bill.balanceInPaise / 100)}
                         </p>
                       </div>
-                      <div className="flex min-w-0 flex-col gap-2 sm:items-end">
+                      <div className="grid min-w-0 gap-2 min-[380px]:grid-cols-2 sm:flex sm:shrink-0 sm:flex-col sm:items-end">
                         <RecordClientPaymentModal invoice={bill} onInvoiceUpdated={reload} />
                         <button type="button" className={downloadClass} onClick={() => download(bill)}>Download Invoice</button>
                       </div>
                     </div>
                     <details className="mt-3 border-t border-slate-200 pt-3">
-                      <summary className="cursor-pointer text-sm font-semibold text-indigo-800">Invoice details</summary>
+                      <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-semibold text-indigo-800">Invoice details</summary>
+                      {settings?.gstin && (
+                        <p className="text-sm text-slate-600">Company GSTIN <strong className="text-slate-900">{settings.gstin}</strong></p>
+                      )}
                       <ul className="my-3 divide-y divide-slate-200">
                         {bill.items.map((item, index) => (
                           <li key={index} className="flex flex-wrap items-start justify-between gap-2 py-2 text-sm">
                             <div className="min-w-0">
-                              <p className="whitespace-pre-wrap break-words font-medium text-slate-800">{item.description}</p>
+                              <p className="whitespace-pre-wrap font-medium text-slate-800 [overflow-wrap:anywhere]">{item.description}</p>
                               <p className="text-slate-600">{item.quantity} × {formatCurrency(item.unitPriceInPaise / 100)}</p>
                             </div>
                             <p className="font-semibold text-indigo-900">{formatCurrency(item.lineTotalInPaise / 100)}</p>

@@ -7,6 +7,16 @@
     @apply font-sans bg-slate-50 text-slate-900 antialiased selection:bg-indigo-600 selection:text-white;
   }
 
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-top: 4.5rem;
+    }
+  }
+
   h1,
   h2,
   h3,

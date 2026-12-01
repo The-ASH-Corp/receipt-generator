@@ -1,9 +1,9 @@
-import sharp from 'sharp';
-import { CLIENT_BILLING_BRANCHES, MAX_COMPANY_ADDRESS_LENGTH } from '../models/ClientBilling';
-import type { ClientBillingBranch, ClientBillingContact, ClientBillingSettings } from '../models/ClientBilling';
+import { CLIENT_BILLING_BRANCHES, MAX_COMPANY_ADDRESS_LENGTH, MAX_COMPANY_NAME_LENGTH } from '../models/ClientBilling';
+import type { ClientBillingBranch, ClientBillingContact, ClientBillingDefaults, ClientBillingSettings } from '../models/ClientBilling';
 import type { ISettings } from '../models/Settings';
 import { clientBillingRepository } from '../repositories/clientBillingRepository';
 import type { ClientBillingSettingsChanges } from '../repositories/clientBillingRepository';
+import { normalizeBillingLogo } from './billingLogo';
 import { createClientInvoicePdf } from './clientInvoicePdf';
 import {
   calculateGstInPaise,
@@ -28,9 +28,6 @@ export class ClientBillingError extends Error {
 }
 
 type Input = Record<string, unknown>;
-const maxLogoBytes = 1024 * 1024;
-const logoDataUrl = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/;
-const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
 const isInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value);
 const isRecordId = (value: unknown): value is string =>
   typeof value === 'string' && value.length === 24 && /^[\da-f]+$/i.test(value);
@@ -57,83 +54,70 @@ const findInvoice = async (id: string, missingMessage: string) => {
   return presentClientInvoice(bill);
 };
 
-async function normalizeCompanyLogo(logo: unknown) {
-  if (logo === '') return logo;
-
-  const invalidLogo = new ClientBillingError('validation', 'Upload a valid PNG or JPEG logo up to 1 MB.');
-  if (typeof logo !== 'string' || logo.length > 4 * Math.ceil(maxLogoBytes / 3) + 23) {
-    throw invalidLogo;
-  }
-  const match = logoDataUrl.exec(logo);
-  if (!match) throw invalidLogo;
-
-  const [, format, encoded] = match;
-  const image = Buffer.from(encoded, 'base64');
-  const matchesSignature = format === 'png'
-    ? image.subarray(0, 8).equals(pngSignature)
-    : image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff;
-  if (image.length > maxLogoBytes || !matchesSignature || image.toString('base64') !== encoded) {
-    throw invalidLogo;
-  }
-
-  try {
-    // Normalize before storage so PDFs embed a small, fully decoded image with the correct orientation.
-    const normalized = await sharp(image, { limitInputPixels: 16_000_000 })
-      .autoOrient()
-      .resize(460, 248, { fit: 'inside', withoutEnlargement: true })
-      .png()
-      .toBuffer();
-    return `data:image/png;base64,${normalized.toString('base64')}`;
-  } catch {
-    throw new ClientBillingError('validation', 'Choose a readable PNG or JPEG logo with at most 16 megapixels.');
-  }
+function createBillingDefaults(institution: ISettings | null): ClientBillingDefaults {
+  const selectedBranch = isBranch(institution?.selectedBranch) ? institution.selectedBranch : 'Tirur';
+  const branchDefaults = (branch: ClientBillingBranch) => {
+    const contact = institution?.branches?.[branch];
+    const fallback = branch === selectedBranch ? institution : null;
+    return {
+      address: contact?.address || fallback?.address || '',
+      email: contact?.email || fallback?.email || '',
+      phone: contact?.phone || fallback?.phone || '',
+      website: contact?.website || institution?.website || '',
+    };
+  };
+  return {
+    companyName: institution?.academyName || 'Ash Academy',
+    selectedBranch,
+    branches: { Tirur: branchDefaults('Tirur'), Calicut: branchDefaults('Calicut') },
+  };
 }
 
-function institutionBranch(institution: ISettings | null): ClientBillingBranch {
-  return isBranch(institution?.selectedBranch) ? institution.selectedBranch : 'Tirur';
+export async function initializeClientBillingDefaults(): Promise<void> {
+  const saved = await clientBillingRepository.getSettings();
+  if (saved?.defaults) return;
+  // Capture the defaults existing client documents use before either settings page can be edited.
+  await clientBillingRepository.initializeSettingsDefaults(createBillingDefaults(await getInstitutionSettings()));
 }
 
-function resolveBillingConfiguration(institution: ISettings | null, saved: ClientBillingSettings | null) {
-  const defaultBranch = institutionBranch(institution);
+function resolveBillingConfiguration(saved: ClientBillingSettings | null) {
+  const defaults = saved?.defaults ?? createBillingDefaults(null);
+  const defaultBranch = defaults.selectedBranch;
   const selectedBranch = saved?.selectedBranch ?? defaultBranch;
   const resolveContact = (branch: ClientBillingBranch) => {
-    const institutionContact = institution?.branches?.[branch];
-    const fallback = branch === defaultBranch ? institution : null;
+    const { address, email, phone } = defaults.branches[branch];
     const overrides = saved?.branches?.[branch];
     return {
       address: overrides?.address ?? (branch === defaultBranch ? saved?.address ?? '' : ''),
       email: overrides?.email ?? '',
       phone: overrides?.phone ?? '',
-      defaults: {
-        address: institutionContact?.address || fallback?.address || '',
-        email: institutionContact?.email || fallback?.email || '',
-        phone: institutionContact?.phone || fallback?.phone || '',
-      },
+      defaults: { address, email, phone },
     };
   };
   const branches = { Tirur: resolveContact('Tirur'), Calicut: resolveContact('Calicut') };
   const active = branches[selectedBranch];
   const logo = saved?.logo ?? '';
+  const companyName = saved?.companyName ?? '';
+  const defaultCompanyName = defaults.companyName;
   return {
-    settings: { logo, selectedBranch, branches, address: active.address, defaultAddress: active.defaults.address },
+    settings: {
+      companyName, defaultCompanyName, logo, selectedBranch, branches,
+      address: active.address, defaultAddress: active.defaults.address,
+    },
     branding: {
-      name: institution?.academyName || 'Ash Academy',
+      name: companyName || defaultCompanyName,
       logo,
       branch: selectedBranch,
       address: active.address || active.defaults.address,
       phone: active.phone || active.defaults.phone,
       email: active.email || active.defaults.email,
-      website: institution?.branches?.[selectedBranch]?.website || institution?.website,
+      website: defaults.branches[selectedBranch].website,
     },
   };
 }
 
 async function getBillingConfiguration() {
-  const [institution, saved] = await Promise.all([
-    getInstitutionSettings(),
-    clientBillingRepository.getSettings(),
-  ]);
-  return resolveBillingConfiguration(institution, saved);
+  return resolveBillingConfiguration(await clientBillingRepository.getSettings());
 }
 
 function parseBillingContact(branch: ClientBillingBranch, field: keyof ClientBillingContact, input: unknown): string {
@@ -160,8 +144,14 @@ export const clientBillingService = {
     return (await getBillingConfiguration()).settings;
   },
 
-  async updateSettings({ logo, address, selectedBranch, branches }: Input) {
+  async updateSettings({ companyName, logo, address, selectedBranch, branches }: Input) {
     const changes: ClientBillingSettingsChanges = {};
+    if (companyName !== undefined) {
+      if (typeof companyName !== 'string' || companyName.trim().length > MAX_COMPANY_NAME_LENGTH) {
+        throw new ClientBillingError('validation', `The company name must be ${MAX_COMPANY_NAME_LENGTH} characters or fewer.`);
+      }
+      changes.companyName = companyName.trim().replace(/\s+/g, ' ');
+    }
     if (selectedBranch !== undefined) {
       if (!isBranch(selectedBranch)) throw new ClientBillingError('validation', 'Choose Tirur or Calicut.');
       changes.selectedBranch = selectedBranch;
@@ -180,20 +170,24 @@ export const clientBillingService = {
         }
       }
     }
-    if (logo !== undefined) changes.logo = await normalizeCompanyLogo(logo);
+    if (logo !== undefined) {
+      try {
+        changes.logo = logo === '' ? '' : `data:image/png;base64,${(await normalizeBillingLogo(logo)).toString('base64')}`;
+      } catch (error) {
+        throw new ClientBillingError('validation', error instanceof Error ? error.message : 'Choose a valid logo.');
+      }
+    }
     if (address === undefined && Object.keys(changes).length === 0) {
-      throw new ClientBillingError('validation', 'Provide a logo, billing branch, or branch contact detail.');
+      throw new ClientBillingError('validation', 'Provide a company name, logo, billing branch, or branch contact detail.');
     }
 
-    const institution = await getInstitutionSettings();
     if (address !== undefined) {
-      const current = changes.selectedBranch ?? (await clientBillingRepository.getSettings())?.selectedBranch ??
-        institutionBranch(institution);
+      const current = changes.selectedBranch ?? (await getBillingConfiguration()).settings.selectedBranch;
       changes[`branches.${current}.address`] = parseBillingContact(current, 'address', address);
     }
     const saved = await clientBillingRepository.updateSettings(changes);
     if (!saved) throw new Error('Could not save client billing settings.');
-    return resolveBillingConfiguration(institution, saved).settings;
+    return resolveBillingConfiguration(saved).settings;
   },
 
   async getOverview() {

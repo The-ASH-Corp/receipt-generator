@@ -14,6 +14,15 @@ import {
   Receipt,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { clientBillingApi } from '../services/clientBillingApi';
+import type { ClientBillingSettings } from '../services/clientBillingApi';
+
+export interface ClientBillingSettingsContext {
+  settings: ClientBillingSettings | null;
+  loadFailed: boolean;
+  reload: () => void;
+  onSaved: (settings: ClientBillingSettings) => void;
+}
 
 const BillingSwitch: React.FC<{ destination: string; onClick: () => void }> = ({
   destination,
@@ -51,8 +60,28 @@ export const AdminLayout: React.FC = () => {
   const isClientBilling = pathname === '/client-billing' || pathname.startsWith('/client-billing/');
   const destination = isClientBilling ? 'Student Billing' : 'Client Bill Generator';
   const navItems = isClientBilling ? CLIENT_NAV_ITEMS : NAV_ITEMS;
+  const [clientSettings, setClientSettings] = useState<ClientBillingSettings | null>(null);
+  const [clientSettingsLoadFailed, setClientSettingsLoadFailed] = useState(false);
+  const [clientSettingsAttempt, setClientSettingsAttempt] = useState(0);
   const switchDialog = useRef<HTMLDialogElement>(null);
   const cancelSwitchButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isClientBilling) return;
+
+    const controller = new AbortController();
+    clientBillingApi.getSettings(controller.signal).then((data) => {
+      if (!controller.signal.aborted) setClientSettings(data);
+    }).catch(() => {
+      if (!controller.signal.aborted) setClientSettingsLoadFailed(true);
+    });
+    return () => controller.abort();
+  }, [isClientBilling, clientSettingsAttempt]);
+
+  const brandingName = isClientBilling
+    ? clientSettings?.companyName || clientSettings?.defaultCompanyName || 'Client Billing'
+    : settings.academyName;
+  const brandingLogo = (isClientBilling ? clientSettings?.logo : settings.academyLogo) || '/ash-academy-logo.png';
 
   useEffect(() => {
     if (!isClientBilling) return;
@@ -98,8 +127,8 @@ export const AdminLayout: React.FC = () => {
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0 overflow-hidden p-1">
               <img
-                src="/ash-academy-logo.png"
-                alt="Ash Academy Logo"
+                src={brandingLogo}
+                alt=""
                 className="w-full h-full object-contain"
               />
             </div>
@@ -107,7 +136,7 @@ export const AdminLayout: React.FC = () => {
               <h1 className="font-heading text-base font-bold tracking-tight text-white truncate">
                 ASH BILLING
               </h1>
-              <p className="text-xs text-indigo-300 truncate">{settings.academyName}</p>
+              <p className="text-xs text-indigo-300 truncate">{brandingName}</p>
             </div>
           </div>
           <BillingSwitch destination={destination} onClick={requestSwitch} />
@@ -162,18 +191,18 @@ export const AdminLayout: React.FC = () => {
 
       {/* Mobile Header & Drawer */}
       <div className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-indigo-950 text-white shadow-md">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center overflow-hidden p-0.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="w-8 h-8 shrink-0 rounded-lg bg-white flex items-center justify-center overflow-hidden p-0.5">
             <img
-              src="/ash-academy-logo.png"
-              alt="Ash Academy Logo"
+              src={brandingLogo}
+              alt=""
               className="w-full h-full object-contain"
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <div>
               <p className="font-bold text-sm">ASH BILLING</p>
-              <p className="text-xs text-indigo-300">{settings.academyName}</p>
+              <p className="truncate text-xs text-indigo-300">{brandingName}</p>
             </div>
             <BillingSwitch destination={destination} onClick={requestSwitch} />
           </div>
@@ -190,7 +219,7 @@ export const AdminLayout: React.FC = () => {
         <div className="lg:hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs">
           <div className="w-64 h-full bg-indigo-950 text-white flex flex-col p-4">
             <div className="flex items-center justify-between pb-4 border-b border-indigo-900">
-              <span className="font-bold text-sm">{settings.academyName}</span>
+              <span className="min-w-0 truncate font-bold text-sm">{brandingName}</span>
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-1 text-indigo-300"
@@ -305,7 +334,15 @@ export const AdminLayout: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
+          <Outlet context={{
+            settings: clientSettings,
+            loadFailed: clientSettingsLoadFailed,
+            reload: () => {
+              setClientSettingsLoadFailed(false);
+              setClientSettingsAttempt((attempt) => attempt + 1);
+            },
+            onSaved: setClientSettings,
+          } satisfies ClientBillingSettingsContext} />
         </main>
       </div>
     </div>

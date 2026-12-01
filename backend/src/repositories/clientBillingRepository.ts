@@ -1,7 +1,7 @@
 import { mongo, Types } from 'mongoose';
 import type { FilterQuery, InferSchemaType } from 'mongoose';
 import { BillingClient, ClientBill, ClientBillingSettingsModel } from '../models/ClientBilling';
-import type { ClientBillingBranch, ClientBillingContact, ClientBillingSettings } from '../models/ClientBilling';
+import type { ClientBillingBranch, ClientBillingContact, ClientBillingDefaults, ClientBillingSettings } from '../models/ClientBilling';
 import { CounterModel } from '../models/Counter';
 import type { PaymentStatusType } from '../models/Student';
 import type { ServiceItem } from '../services/clientInvoiceService';
@@ -13,7 +13,7 @@ type InvoiceInput = Pick<InvoiceRecord, 'clientId' | 'clientName' | 'clientEmail
   'amountInPaise' | 'invoiceNumber' | 'invoiceDate' | 'gstRateBasisPoints' | 'gstInPaise' |
   'discountInPaise' | 'advanceInPaise'> & { items: ServiceItem[] };
 type ClientFilter = FilterQuery<ClientRecord>;
-export type ClientBillingSettingsChanges = Partial<Pick<ClientBillingSettings, 'logo' | 'selectedBranch'>> &
+export type ClientBillingSettingsChanges = Partial<Pick<ClientBillingSettings, 'companyName' | 'logo' | 'selectedBranch'>> &
   Partial<Record<`branches.${ClientBillingBranch}.${keyof ClientBillingContact}`, string>>;
 
 type ListOptions = {
@@ -31,6 +31,12 @@ const clampPage = (page: number, pageSize: number, totalCount: number) =>
 
 export const clientBillingRepository = {
   getSettings: () => ClientBillingSettingsModel.findById(settingsId).lean(),
+  initializeSettingsDefaults: (defaults: ClientBillingDefaults) =>
+    ClientBillingSettingsModel.updateOne(
+      { _id: settingsId },
+      [{ $set: { defaults: { $ifNull: ['$defaults', { $literal: defaults }] } } }],
+      { upsert: true },
+    ),
   updateSettings: (changes: ClientBillingSettingsChanges) =>
     ClientBillingSettingsModel.findOneAndUpdate(
       { _id: settingsId }, { $set: changes }, { upsert: true, new: true, runValidators: true },

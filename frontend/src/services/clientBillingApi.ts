@@ -91,12 +91,15 @@ export interface ClientBillingContact {
 }
 
 export interface ClientBillingSettings {
+  companyName: string;
+  defaultCompanyName: string;
   logo: string;
   selectedBranch: ClientBillingBranch;
   branches: Record<ClientBillingBranch, ClientBillingContact & { defaults: ClientBillingContact }>;
 }
 
 export interface ClientBillingSettingsChanges {
+  companyName?: string;
   logo?: string;
   selectedBranch?: ClientBillingBranch;
   branches?: Partial<Record<ClientBillingBranch, Partial<ClientBillingContact>>>;

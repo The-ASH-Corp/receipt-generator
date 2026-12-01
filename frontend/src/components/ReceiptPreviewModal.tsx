@@ -72,11 +72,13 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
 
   const receiptBranch = branch || payment.branch || settings.selectedBranch || 'Calicut';
   const branchName = receiptBranch.toUpperCase();
+  const branchSettings = settings.branches?.[receiptBranch];
+  const academyName = settings.academyName || 'ASH ACADEMY';
   const branchAddress =
-    settings.branches?.[receiptBranch]?.address ||
+    branchSettings?.address ||
     settings.address ||
     '2nd Floor, OPS Mall, Vailathur,Tirur';
-  const phoneNo = settings.phone || '+91 8921365750';
+  const phoneNo = branchSettings?.phone || settings.phone || '+91 8921365750';
   const cleanMob = phoneNo.replace(/[^0-9]/g, '').slice(-10) || '8921365750';
 
   return (
@@ -123,12 +125,15 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
             {/* Header: Logo, Contact Info, Date & Bill No */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3">
               {/* Left: Logo */}
-              <div className="flex items-center shrink-0">
+              <div className="flex shrink-0 flex-col items-start gap-1 sm:items-center">
                 <img
-                  src="/ash-academy-logo.png"
-                  alt="ASH ACADEMY"
-                  className="h-11 w-auto object-contain"
+                  src={settings.academyLogo || '/ash-academy-logo.png'}
+                  alt={academyName}
+                  className="h-11 w-auto max-w-24 object-contain"
                 />
+                {academyName.toUpperCase() !== 'ASH ACADEMY' && (
+                  <span className="max-w-24 break-words text-[10px] font-bold sm:text-center">{academyName}</span>
+                )}
               </div>
 
               {/* Middle: Contact Info with Icons */}
@@ -139,15 +144,15 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Mail className="w-3 h-3 text-neutral-700 shrink-0" />
-                  <span>{settings.email || 'connect@ashacademy.ai'}</span>
+                  <span>{branchSettings?.email || settings.email || 'connect@ashacademy.ai'}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Globe className="w-3 h-3 text-neutral-700 shrink-0" />
-                  <span>{settings.website || 'www.ashacademy.ai'}</span>
+                  <span>{branchSettings?.website || settings.website || 'www.ashacademy.ai'}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Phone className="w-3 h-3 text-neutral-700 shrink-0" />
-                  <span>{settings.phone || '+91 8921365750'}</span>
+                  <span>{phoneNo}</span>
                 </div>
               </div>
 

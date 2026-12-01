@@ -11,6 +11,7 @@ import settingsRoutes from './routes/settingsRoutes';
 import courseRoutes from './routes/courseRoutes';
 import clientBillingRoutes from './routes/clientBillingRoutes';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware';
+import { initializeClientBillingDefaults } from './services/clientBillingService';
 
 dotenv.config();
 
@@ -56,6 +57,7 @@ const startServer = async (): Promise<void> => {
   if (!connected) {
     throw new Error('MongoDB is required; the backend will not start without a database connection.');
   }
+  await initializeClientBillingDefaults();
 
   app.listen(PORT, () => {
     console.log(`=========================================================`);

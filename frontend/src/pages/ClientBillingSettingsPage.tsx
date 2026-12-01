@@ -1,8 +1,10 @@
 import { isAxiosError } from 'axios';
 import { Upload } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { useToast } from '../hooks/useToast';
+import type { ClientBillingSettingsContext } from '../layouts/AdminLayout';
 import { CLIENT_BILLING_BRANCHES, clientBillingApi } from '../services/clientBillingApi';
 import type { ClientBillingContact, ClientBillingSettings, ClientBillingSettingsChanges } from '../services/clientBillingApi';
 
@@ -15,6 +17,8 @@ const contactInputs = [
 function pendingChanges(settings: ClientBillingSettings | null, edits: ClientBillingSettingsChanges) {
   const changes: ClientBillingSettingsChanges = {};
   if (!settings) return changes;
+  const companyName = edits.companyName?.trim().replace(/\s+/g, ' ');
+  if (companyName !== undefined && companyName !== settings.companyName) changes.companyName = companyName;
   if (edits.logo !== undefined && edits.logo !== settings.logo) changes.logo = edits.logo;
   if (edits.selectedBranch && edits.selectedBranch !== settings.selectedBranch) changes.selectedBranch = edits.selectedBranch;
   for (const branch of CLIENT_BILLING_BRANCHES) {
@@ -33,23 +37,11 @@ function pendingChanges(settings: ClientBillingSettings | null, edits: ClientBil
 
 export function ClientBillingSettingsPage() {
   const { showToast } = useToast();
-  const [settings, setSettings] = useState<ClientBillingSettings | null>(null);
+  const { settings, loadFailed, reload, onSaved } = useOutletContext<ClientBillingSettingsContext>();
   const [edits, setEdits] = useState<ClientBillingSettingsChanges>({});
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [readingLogo, setReadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    clientBillingApi.getSettings(controller.signal).then((data) => {
-      if (!controller.signal.aborted) setSettings(data);
-    }).catch(() => {
-      if (!controller.signal.aborted) setLoadFailed(true);
-    });
-    return () => controller.abort();
-  }, [loadAttempt]);
 
   const logo = edits.logo ?? settings?.logo ?? '';
   const selectedBranch = edits.selectedBranch ?? settings?.selectedBranch ?? CLIENT_BILLING_BRANCHES[0];
@@ -113,7 +105,7 @@ export function ClientBillingSettingsPage() {
     setFormError('');
     try {
       const saved = await clientBillingApi.updateSettings(changes);
-      setSettings(saved);
+      onSaved(saved);
       setEdits({});
       showToast('Client billing settings saved.');
     } catch (error) {
@@ -128,7 +120,7 @@ export function ClientBillingSettingsPage() {
     <section className="max-w-2xl space-y-5">
       <header className="space-y-1">
         <h1 className="font-heading text-2xl font-semibold text-indigo-900 sm:text-3xl">Client Billing Settings</h1>
-        <p className="text-sm text-slate-600">Manage the company logo and branch details shown on client invoices and payment receipts.</p>
+        <p className="text-sm text-slate-600">Manage the company and branch details shown on client invoices and payment receipts.</p>
       </header>
 
       {!settings && (
@@ -138,10 +130,7 @@ export function ClientBillingSettingsPage() {
               <p role="alert" className="text-sm text-rose-700">Could not load client billing settings.</p>
               <button
                 type="button"
-                onClick={() => {
-                  setLoadFailed(false);
-                  setLoadAttempt((attempt) => attempt + 1);
-                }}
+                onClick={reload}
                 className="mt-2 min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-slate-50"
               >
                 Retry
@@ -154,6 +143,28 @@ export function ClientBillingSettingsPage() {
       {settings && (
         <form onSubmit={handleSave} aria-busy={saving} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <fieldset disabled={saving || readingLogo} className="min-w-0 space-y-6">
+            <div className="space-y-1.5">
+              <label htmlFor="client-company-name" className="block text-sm font-semibold text-slate-800">
+                Company name
+              </label>
+              <input
+                id="client-company-name"
+                type="text"
+                maxLength={150}
+                autoComplete="section-client-billing organization"
+                value={edits.companyName ?? settings.companyName}
+                placeholder={settings.defaultCompanyName}
+                onChange={(event) => {
+                  const companyName = event.currentTarget.value;
+                  setFormError('');
+                  setEdits((previous) => ({ ...previous, companyName }));
+                }}
+                aria-describedby="client-company-name-help"
+                className={fieldClass}
+              />
+              <p id="client-company-name-help" className="text-xs text-slate-600">Leave blank to use the Client Billing default for both branches.</p>
+            </div>
+
             <div className="space-y-3">
               <p className="text-sm font-semibold text-slate-800">Company logo</p>
               <div className="flex flex-wrap items-center gap-4">
@@ -198,7 +209,7 @@ export function ClientBillingSettingsPage() {
                 <p id="client-branch-help" className="text-xs text-slate-600">Save to use this branch on client invoices and payment receipts.</p>
               </div>
 
-              <p id="client-contact-help" className="text-xs text-slate-600">Leave a contact field blank to use the institution setting for this branch.</p>
+              <p id="client-contact-help" className="text-xs text-slate-600">Leave a contact field blank to use the Client Billing default for that branch.</p>
               <div className="space-y-1.5">
                 <label htmlFor="client-company-address" className="block text-sm font-semibold text-slate-800">
                   Branch address

@@ -9,6 +9,10 @@ import { StudentsPage } from './pages/StudentsPage';
 import { StudentProfilePage } from './pages/StudentProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { CoursesPage } from './pages/CoursesPage';
+import { ClientsPage } from './pages/ClientsPage';
+import { InvoiceHistoryPage } from './pages/InvoiceHistoryPage';
+import { ClientBillingPage } from './pages/ClientBillingPage';
+import { ClientBillingSettingsPage } from './pages/ClientBillingSettingsPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { token, loading } = useAuth();
@@ -53,6 +57,11 @@ export const App: React.FC = () => {
               <Route path="students/:id" element={<StudentProfilePage />} />
               <Route path="courses" element={<CoursesPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="client-billing" element={<ClientBillingPage key="dashboard" section="dashboard" />} />
+              <Route path="client-billing/clients" element={<ClientsPage />} />
+              <Route path="client-billing/bills" element={<InvoiceHistoryPage />} />
+              <Route path="client-billing/generate" element={<ClientBillingPage key="generate" section="generate" />} />
+              <Route path="client-billing/settings" element={<ClientBillingSettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

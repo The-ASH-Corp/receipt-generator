@@ -3,6 +3,7 @@ import fs from 'fs';
 import PDFDocument from 'pdfkit';
 import { IPayment } from '../models/Payment';
 import { ISettings } from '../models/Settings';
+import { normalizeBillingLogo } from './billingLogo';
 
 const formatDateDMY = (dateVal?: string | Date): string => {
   if (!dateVal) return '-';
@@ -237,10 +238,14 @@ function drawReceiptSeal(
   doc.restore();
 }
 
-export const generateReceiptPdfBuffer = (
+export const generateReceiptPdfBuffer = async (
   payment: IPayment,
   settings: ISettings
 ): Promise<Buffer> => {
+  const customLogo = settings.academyLogo
+    ? await normalizeBillingLogo(settings.academyLogo).catch(() => null)
+    : null;
+  const academyName = settings.academyName || 'ASH ACADEMY';
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({
@@ -248,7 +253,7 @@ export const generateReceiptPdfBuffer = (
         margin: 40,
         info: {
           Title: `Fee Receipt - ${payment.receiptNumber}`,
-          Author: settings.academyName || 'ASH ACADEMY',
+          Author: academyName,
           Subject: `Course Fee Receipt for ${payment.studentName}`,
         },
       });
@@ -278,7 +283,9 @@ export const generateReceiptPdfBuffer = (
       const logoX = boxX + 16;
       const logoY = boxY + 12;
 
-      if (logoFile) {
+      if (customLogo) {
+        doc.image(customLogo, logoX, logoY, { fit: [80, 42], align: 'center', valign: 'center' });
+      } else if (logoFile) {
         doc.image(logoFile, logoX, logoY, { width: 80 });
       } else {
         const logoScale = 0.088;
@@ -294,16 +301,20 @@ export const generateReceiptPdfBuffer = (
           .fillColor('#262626')
           .text('ASH ACADEMY', logoX - 4, logoY + 31, { width: 75, align: 'center' });
       }
+      if (academyName.toUpperCase() !== 'ASH ACADEMY') {
+        doc.font('Helvetica-Bold').fontSize(7).fillColor('#262626').text(academyName, logoX - 3, boxY + 56, {
+          width: 90, height: 10, align: 'center', ellipsis: true,
+        });
+      }
 
       // Middle: Contact info & mini vector icons
       const infoX = boxX + 115;
       const infoY = boxY + 14;
       const branchName =
         payment.branch || settings.selectedBranch || 'Calicut';
-      const branchAddress =
-        settings.branches?.[branchName]?.address ||
-        settings.address ||
-        '2nd Floor, OPS Mall, Vailathur,Tirur';
+      const branch = settings.branches?.[branchName];
+      const branchAddress = branch?.address || settings.address || '2nd Floor, OPS Mall, Vailathur,Tirur';
+      const phoneNo = branch?.phone || settings.phone || '+91 8921365750';
 
       // Location Pin icon
       drawLocationIcon(doc, infoX, infoY + 1, 7.5, '#262626');
@@ -319,7 +330,7 @@ export const generateReceiptPdfBuffer = (
         .font('Helvetica-Bold')
         .fontSize(7.5)
         .fillColor('#1f2937')
-        .text(settings.email || 'connect@ashacademy.ai', infoX + 11, infoY + 13);
+        .text(branch?.email || settings.email || 'connect@ashacademy.ai', infoX + 11, infoY + 13);
 
       // Globe icon
       drawGlobeIcon(doc, infoX, infoY + 25, 7.5, '#262626');
@@ -327,7 +338,7 @@ export const generateReceiptPdfBuffer = (
         .font('Helvetica-Bold')
         .fontSize(7.5)
         .fillColor('#1f2937')
-        .text(settings.website || 'www.ashacademy.ai', infoX + 11, infoY + 25);
+        .text(branch?.website || settings.website || 'www.ashacademy.ai', infoX + 11, infoY + 25);
 
       // Phone icon
       drawPhoneIcon(doc, infoX, infoY + 37, 7.5, '#262626');
@@ -335,7 +346,7 @@ export const generateReceiptPdfBuffer = (
         .font('Helvetica-Bold')
         .fontSize(7.5)
         .fillColor('#1f2937')
-        .text(settings.phone || '+91 8921365750', infoX + 11, infoY + 37);
+        .text(phoneNo, infoX + 11, infoY + 37);
 
       // Right: Date & Bill No
       const rightMetaX = boxX + 370;
@@ -496,7 +507,6 @@ export const generateReceiptPdfBuffer = (
       const stampX = boxX + boxW / 2 - 20;
       const stampY = boxY + 185;
       const branchNameForSeal = branchName.toUpperCase();
-      const phoneNo = settings.phone || '+91 8921365750';
       drawReceiptSeal(doc, stampX, stampY, branchNameForSeal, phoneNo, '#1e40af');
 
       // Amount Box (Right)

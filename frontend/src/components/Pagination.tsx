@@ -7,6 +7,7 @@ interface PaginationProps {
   pageSize: number;
   onPageChange: (page: number) => void;
   itemName?: string;
+  compactOnMobile?: boolean;
 }
 
 export const Pagination: React.FC<PaginationProps> = ({
@@ -15,8 +16,10 @@ export const Pagination: React.FC<PaginationProps> = ({
   pageSize,
   onPageChange,
   itemName = 'items',
+  compactOnMobile = false,
 }) => {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const mobilePageClass = compactOnMobile ? 'hidden min-[400px]:inline-block' : '';
 
   if (totalItems === 0) return null;
 
@@ -68,16 +71,17 @@ export const Pagination: React.FC<PaginationProps> = ({
                   key={idx}
                   type="button"
                   onClick={() => onPageChange(p)}
+                  aria-current={p === currentPage ? 'page' : undefined}
                   className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-semibold transition-colors ${
                     p === currentPage
                       ? 'bg-indigo-950 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                      : `text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 ${mobilePageClass}`
                   }`}
                 >
                   {p}
                 </button>
               ) : (
-                <span key={idx} className="px-1 text-slate-400 font-bold select-none">
+                <span key={idx} className={`px-1 text-slate-400 font-bold select-none ${mobilePageClass}`}>
                   {p}
                 </span>
               )

@@ -70,7 +70,7 @@ export const updateSettings = async (req: Request, res: Response): Promise<void>
 
     res.json({
       success: true,
-      message: 'Institution settings saved successfully. All future and downloaded receipts will reflect these details.',
+      message: 'Student Billing settings saved. Student fee receipts use these details.',
       data: updated,
     });
   } catch (err) {

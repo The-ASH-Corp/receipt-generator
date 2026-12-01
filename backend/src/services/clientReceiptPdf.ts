@@ -23,7 +23,6 @@ export function createClientReceiptPdf(invoice: ReceiptInvoice, receipt: Receipt
     metadata: `Number: ${receipt.receiptNumber}\nInvoice: ${invoice.invoiceNumber}\nPayment date: ${formatBillingPdfDate(receipt.paymentDate)}`,
   });
 
-  const tableBottom = Math.max(425, tableTop + 79);
   const descriptionX = margin + 6;
   const amountWidth = contentWidth - 12;
   line(tableTop, ink, 1.6);
@@ -37,7 +36,15 @@ export function createClientReceiptPdf(invoice: ReceiptInvoice, receipt: Receipt
     .text(formatBillingPdfAmount(receipt.amountInPaise), descriptionX, tableTop + 47, {
       width: amountWidth, align: 'right',
     });
-  for (let y = tableTop + 69; y < tableBottom - 8; y += 34) line(y);
+  let detailsBottom = tableTop + 69;
+  if (receipt.transactionId) {
+    doc.font('Helvetica').fontSize(10).text(`Transaction ID: ${receipt.transactionId}`, descriptionX, detailsBottom, {
+      width: amountWidth,
+    });
+    detailsBottom = doc.y + 8;
+  }
+  const tableBottom = Math.max(425, tableTop + 79, detailsBottom + 8);
+  for (let y = detailsBottom; y < tableBottom - 8; y += 34) line(y);
   line(tableBottom, ink, 1.6);
 
   const totalsTop = tableBottom + 24;

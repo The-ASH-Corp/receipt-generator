@@ -148,7 +148,13 @@ export const clientBillingRepository = {
     return counter.seq;
   },
 
-  appendPayment(invoiceId: string, paymentId: string, paymentDate: string, amountInPaise: number, limitInPaise: number) {
+  appendPayment(invoiceId: string, payment: {
+    id: string;
+    paymentDate: string;
+    amountInPaise: number;
+    transactionId?: string;
+  }, limitInPaise: number) {
+    const { id: paymentId, ...details } = payment;
     const id = new Types.ObjectId(paymentId);
     // Apply the balance and duplicate-payment checks in the same write as the payment.
     return ClientBill.findOneAndUpdate(
@@ -157,12 +163,12 @@ export const clientBillingRepository = {
         'payments._id': { $ne: id },
         $expr: {
           $lte: [
-            { $add: [recordedPaymentAmount, amountInPaise] },
+            { $add: [recordedPaymentAmount, details.amountInPaise] },
             limitInPaise,
           ],
         },
       },
-      { $push: { payments: { _id: id, amountInPaise, paymentDate, createdAt: new Date() } } },
+      { $push: { payments: { _id: id, ...details, createdAt: new Date() } } },
       { new: true, runValidators: true },
     ).lean();
   },

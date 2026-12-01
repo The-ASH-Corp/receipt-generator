@@ -1,19 +1,8 @@
-import { useToast } from '../hooks/useToast';
-import { clientBillingApi } from '../services/clientBillingApi';
-import type { ClientBill, ClientPaymentReceipt } from '../services/clientBillingApi';
+import type { ClientBill } from '../services/clientBillingApi';
 import { formatCurrency, formatDate } from '../utils/formatters';
+import { ClientPaymentReceiptActions } from './ClientPaymentReceiptActions';
 
 export function ClientPaymentReceipts({ invoice }: { invoice: ClientBill }) {
-  const { showToast } = useToast();
-
-  const download = async (receipt: ClientPaymentReceipt) => {
-    try {
-      await clientBillingApi.downloadReceipt(invoice._id, receipt);
-    } catch {
-      showToast('Could not download the payment receipt.', 'error');
-    }
-  };
-
   if (!invoice.receipts.length) return null;
 
   return (
@@ -29,14 +18,7 @@ export function ClientPaymentReceipts({ invoice }: { invoice: ClientBill }) {
                 {' · '}{receipt.receiptNumber}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => download(receipt)}
-              aria-label={`Download receipt ${receipt.receiptNumber}`}
-              className="min-h-11 shrink-0 rounded-lg border border-indigo-200 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50"
-            >
-              Download Receipt
-            </button>
+            <ClientPaymentReceiptActions invoice={invoice} receipt={receipt} />
           </li>
         ))}
       </ul>

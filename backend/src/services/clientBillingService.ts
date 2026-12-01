@@ -1,4 +1,4 @@
-import { CLIENT_BILLING_BRANCHES, MAX_COMPANY_ADDRESS_LENGTH, MAX_COMPANY_NAME_LENGTH } from '../models/ClientBilling';
+import { CLIENT_BILLING_BRANCHES, MAX_COMPANY_ADDRESS_LENGTH, MAX_COMPANY_NAME_LENGTH, MAX_TRANSACTION_ID_LENGTH } from '../models/ClientBilling';
 import type { ClientBillingBranch, ClientBillingContact, ClientBillingDefaults, ClientBillingSettings } from '../models/ClientBilling';
 import type { ISettings } from '../models/Settings';
 import { clientBillingRepository } from '../repositories/clientBillingRepository';
@@ -295,21 +295,28 @@ export const clientBillingService = {
     return presentClientInvoice(bill);
   },
 
-  async recordPayment(invoiceId: string, { paymentId, amountInPaise, paymentDate }: Input) {
+  async recordPayment(invoiceId: string, { paymentId, amountInPaise, paymentDate, transactionId }: Input) {
     if (!isRecordId(invoiceId) || !isRecordId(paymentId) ||
         !isInteger(amountInPaise) || amountInPaise <= 0 || !isInvoiceDate(paymentDate)) {
       throw new ClientBillingError('validation', 'Enter a valid payment amount and payment date.');
     }
+    const reference = typeof transactionId === 'string' ? transactionId.trim() : undefined;
+    if (transactionId !== undefined && (reference === undefined || reference.length > MAX_TRANSACTION_ID_LENGTH ||
+        /[\u0000-\u001f\u007f\u2028\u2029]/.test(reference))) {
+      throw new ClientBillingError('validation', `Enter a transaction ID of up to ${MAX_TRANSACTION_ID_LENGTH} characters on one line.`);
+    }
 
     const invoice = await findInvoice(invoiceId, 'Invoice not found.');
     const updated = await clientBillingRepository.appendPayment(
-      invoiceId, paymentId, paymentDate, amountInPaise, invoice.totalInPaise - invoice.advanceInPaise,
+      invoiceId, { id: paymentId, paymentDate, amountInPaise, transactionId: reference || undefined },
+      invoice.totalInPaise - invoice.advanceInPaise,
     );
     if (updated) return { created: true, invoice: presentClientInvoice(updated) };
 
     const current = await findInvoice(invoiceId, 'Invoice not found.');
     const existing = current.receipts.find((receipt) => receipt.id === paymentId.toLowerCase());
-    if (existing && existing.amountInPaise === amountInPaise && existing.paymentDate === paymentDate) {
+    if (existing && existing.amountInPaise === amountInPaise && existing.paymentDate === paymentDate &&
+        existing.transactionId === (reference || null)) {
       return { created: false, invoice: current };
     }
 

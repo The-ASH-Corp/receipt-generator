@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 import { format } from 'date-fns';
-import { CalendarDays, Check, IndianRupee, Receipt } from 'lucide-react';
+import { CalendarDays, Check, Hash, IndianRupee, Receipt } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useToast } from '../hooks/useToast';
@@ -29,6 +29,7 @@ export function RecordClientPaymentModal({
   const { showToast } = useToast();
   const [paymentDate, setPaymentDate] = useState('');
   const [amount, setAmount] = useState('');
+  const [transactionId, setTransactionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -46,6 +47,7 @@ export function RecordClientPaymentModal({
     ).join('');
     setPaymentDate(format(new Date(), 'yyyy-MM-dd'));
     setAmount('');
+    setTransactionId('');
     setError('');
     dialog.current?.showModal();
     amountInput.current?.focus();
@@ -62,10 +64,11 @@ export function RecordClientPaymentModal({
         paymentId: paymentId.current,
         amountInPaise,
         paymentDate,
+        transactionId: transactionId.trim() || undefined,
       });
       dialog.current?.close();
       onInvoiceUpdated(updated);
-      showToast('Payment recorded. The receipt is ready to download.');
+      showToast('Payment recorded. The receipt is ready to view or download.');
     } catch (cause) {
       const response = isAxiosError<{ message?: string; data?: ClientBill }>(cause) ? cause.response?.data : undefined;
       const message = response?.message || 'Could not confirm the payment. Try again to check its status.';
@@ -146,6 +149,20 @@ export function RecordClientPaymentModal({
               required
               value={paymentDate}
               onChange={(event) => setPaymentDate(event.currentTarget.value)}
+              className={billingDialogInputClass}
+            />
+          </span>
+        </label>
+        <label className="min-w-0 text-sm font-semibold text-slate-800 sm:col-span-2">
+          Transaction ID <span className="font-normal text-slate-500">(optional)</span>
+          <span className="relative mt-1.5 block">
+            <Hash aria-hidden="true" className={billingDialogFieldIconClass} />
+            <input
+              name="transactionId"
+              type="text"
+              maxLength={100}
+              value={transactionId}
+              onChange={(event) => setTransactionId(event.currentTarget.value)}
               className={billingDialogInputClass}
             />
           </span>

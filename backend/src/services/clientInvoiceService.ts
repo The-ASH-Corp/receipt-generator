@@ -22,6 +22,7 @@ export interface StoredInvoice {
     _id: { toString(): string };
     amountInPaise: number;
     paymentDate: string;
+    transactionId?: string | null;
     createdAt?: Date | null;
   }> | null;
 }
@@ -82,6 +83,7 @@ export const presentClientInvoice = <T extends StoredInvoice>(invoice: T) => {
     id: payment._id.toString(),
     amountInPaise: payment.amountInPaise,
     paymentDate: payment.paymentDate,
+    transactionId: payment.transactionId ?? null,
     createdAt: payment.createdAt ?? null,
   }));
   if (advanceInPaise > 0) {
@@ -89,6 +91,7 @@ export const presentClientInvoice = <T extends StoredInvoice>(invoice: T) => {
       id: 'advance',
       amountInPaise: advanceInPaise,
       paymentDate: invoiceDate,
+      transactionId: null,
       createdAt: invoice.createdAt,
     });
   }

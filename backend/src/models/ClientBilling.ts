@@ -11,9 +11,12 @@ billingClientSchema.index({ name: 1, _id: 1 }, { collation: { locale: 'en', stre
 
 export const BillingClient = model('BillingClient', billingClientSchema);
 
+export const MAX_TRANSACTION_ID_LENGTH = 100;
+
 const paymentSchema = new Schema({
   amountInPaise: { type: Number, required: true, min: 1 },
   paymentDate: { type: String, required: true },
+  transactionId: { type: String, trim: true, maxlength: MAX_TRANSACTION_ID_LENGTH },
   createdAt: Date,
 });
 

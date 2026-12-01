@@ -32,6 +32,7 @@ export interface ClientPaymentReceipt {
   id: string;
   receiptNumber: string;
   paymentDate: string;
+  transactionId: string | null;
   createdAt: string | null;
   amountInPaise: number;
   balanceAfterInPaise: number;
@@ -50,6 +51,7 @@ export interface ClientInvoiceItem extends ClientInvoiceItemInput {
 export interface ClientBill {
   _id: string;
   clientName: string;
+  clientEmail?: string | null;
   items: ClientInvoiceItem[];
   amountInPaise: number;
   invoiceNumber: string;
@@ -150,7 +152,12 @@ export const clientBillingApi = {
     const response = await apiClient.post<{ data: ClientBill }>('/client-billing/bills', payload);
     return response.data.data;
   },
-  async recordPayment(invoiceId: string, payload: { paymentId: string; amountInPaise: number; paymentDate: string }) {
+  async recordPayment(invoiceId: string, payload: {
+    paymentId: string;
+    amountInPaise: number;
+    paymentDate: string;
+    transactionId?: string;
+  }) {
     const response = await apiClient.post<{ data: ClientBill }>(`/client-billing/bills/${invoiceId}/payments`, payload);
     return response.data.data;
   },

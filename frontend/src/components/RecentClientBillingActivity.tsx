@@ -1,9 +1,8 @@
 import { ArrowUpRight, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useToast } from '../hooks/useToast';
-import { clientBillingApi } from '../services/clientBillingApi';
-import type { ClientBill, ClientPaymentReceipt } from '../services/clientBillingApi';
+import type { ClientBill } from '../services/clientBillingApi';
 import { formatCurrency, formatDate } from '../utils/formatters';
+import { ClientPaymentReceiptActions } from './ClientPaymentReceiptActions';
 import { PaymentStatusBadge } from './StatusBadge';
 
 const panelClass = 'flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs';
@@ -16,16 +15,6 @@ export function RecentClientBillingActivity({
   bills: ClientBill[];
   onDownloadInvoice: (bill: ClientBill) => void;
 }) {
-  const { showToast } = useToast();
-
-  const downloadReceipt = async (invoiceId: string, receipt: ClientPaymentReceipt) => {
-    try {
-      await clientBillingApi.downloadReceipt(invoiceId, receipt);
-    } catch {
-      showToast('Could not download the payment receipt.', 'error');
-    }
-  };
-
   const recentReceipts = bills.flatMap((bill) =>
     [...bill.receipts].reverse().map((receipt) => ({
       bill,
@@ -50,7 +39,7 @@ export function RecentClientBillingActivity({
                   <th scope="col" className="hidden px-3 py-3 xl:table-cell">Client</th>
                   <th scope="col" className="px-3 py-3">Amount</th>
                   <th scope="col" className="hidden px-3 py-3 xl:table-cell">Date</th>
-                  <th scope="col" className="px-3 py-3 text-right">PDF</th>
+                  <th scope="col" className="px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60 text-sm">
@@ -73,15 +62,7 @@ export function RecentClientBillingActivity({
                         <time dateTime={date}>{formatDate(date)}</time>
                       </td>
                       <td className="pr-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => downloadReceipt(bill._id, receipt)}
-                          title="Download receipt PDF"
-                          aria-label={`Download receipt ${receipt.receiptNumber} as PDF`}
-                          className={downloadClass}
-                        >
-                          <Download aria-hidden="true" className="h-4 w-4" />
-                        </button>
+                        <ClientPaymentReceiptActions invoice={bill} receipt={receipt} compact />
                       </td>
                     </tr>
                   );

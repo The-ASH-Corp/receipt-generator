@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { ClientPaymentReceipts } from '../components/ClientPaymentReceipts';
 import { InvoiceBreakdown } from '../components/InvoiceBreakdown';
 import { Pagination } from '../components/Pagination';
@@ -7,6 +8,7 @@ import { RecordClientPaymentModal } from '../components/RecordClientPaymentModal
 import { PaymentStatusBadge } from '../components/StatusBadge';
 import { useBillingList } from '../hooks/useBillingList';
 import { useToast } from '../hooks/useToast';
+import type { ClientBillingSettingsContext } from '../layouts/AdminLayout';
 import { clientBillingApi } from '../services/clientBillingApi';
 import type { ClientBill, InvoiceListQuery } from '../services/clientBillingApi';
 import { formatCurrency, formatDate } from '../utils/formatters';
@@ -17,6 +19,7 @@ const panelClass = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-3 sha
 const downloadClass = 'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 sm:w-auto';
 
 export function InvoiceHistoryPage() {
+  const { settings } = useOutletContext<ClientBillingSettingsContext>();
   const [query, setQuery] = useState(initialQuery);
   const { result, loading, loadFailed, reload } = useBillingList(clientBillingApi.listInvoices, query);
   const { showToast } = useToast();
@@ -119,6 +122,9 @@ export function InvoiceHistoryPage() {
                     </div>
                     <details className="mt-3 border-t border-slate-200 pt-3">
                       <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-semibold text-indigo-800">Invoice details</summary>
+                      {settings?.gstin && (
+                        <p className="text-sm text-slate-600">Company GSTIN <strong className="text-slate-900">{settings.gstin}</strong></p>
+                      )}
                       <ul className="my-3 divide-y divide-slate-200">
                         {bill.items.map((item, index) => (
                           <li key={index} className="flex flex-wrap items-start justify-between gap-2 py-2 text-sm">

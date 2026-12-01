@@ -19,6 +19,8 @@ function pendingChanges(settings: ClientBillingSettings | null, edits: ClientBil
   if (!settings) return changes;
   const companyName = edits.companyName?.trim().replace(/\s+/g, ' ');
   if (companyName !== undefined && companyName !== settings.companyName) changes.companyName = companyName;
+  const gstin = edits.gstin?.trim();
+  if (gstin !== undefined && gstin.toUpperCase() !== settings.gstin) changes.gstin = gstin;
   if (edits.logo !== undefined && edits.logo !== settings.logo) changes.logo = edits.logo;
   if (edits.selectedBranch && edits.selectedBranch !== settings.selectedBranch) changes.selectedBranch = edits.selectedBranch;
   for (const branch of CLIENT_BILLING_BRANCHES) {
@@ -163,6 +165,31 @@ export function ClientBillingSettingsPage() {
                 className={fieldClass}
               />
               <p id="client-company-name-help" className="text-xs text-slate-600">Leave blank to use the Client Billing default for both branches.</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="client-company-gstin" className="block text-sm font-semibold text-slate-800">
+                Company GSTIN <span className="font-normal text-slate-500">(optional)</span>
+              </label>
+              <input
+                id="client-company-gstin"
+                type="text"
+                maxLength={15}
+                pattern="[A-Za-z0-9]{15}"
+                autoCapitalize="characters"
+                spellCheck={false}
+                value={edits.gstin ?? settings.gstin}
+                onChange={(event) => {
+                  const gstin = event.currentTarget.value;
+                  setFormError('');
+                  setEdits((previous) => ({ ...previous, gstin }));
+                }}
+                aria-describedby="client-company-gstin-help"
+                className={fieldClass}
+              />
+              <p id="client-company-gstin-help" className="text-xs text-slate-600">
+                Enter the 15-character GSTIN used on invoices and receipts for both branches.
+              </p>
             </div>
 
             <div className="space-y-3">

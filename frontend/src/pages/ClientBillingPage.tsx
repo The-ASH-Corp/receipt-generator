@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FilePlus2, FileText, IndianRupee, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { AddClientModal } from '../components/AddClientModal';
 import { ClientInvoiceForm } from '../components/ClientInvoiceForm';
 import { ClientPaymentReceipts } from '../components/ClientPaymentReceipts';
 import { RecentClientBillingActivity } from '../components/RecentClientBillingActivity';
 import { RecordClientPaymentModal } from '../components/RecordClientPaymentModal';
 import { useToast } from '../hooks/useToast';
+import type { ClientBillingSettingsContext } from '../layouts/AdminLayout';
 import { BillingClient, ClientBill, clientBillingApi } from '../services/clientBillingApi';
 import { formatCurrency } from '../utils/formatters';
 
@@ -22,6 +23,7 @@ const panelClass = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm s
 type BillingData = Awaited<ReturnType<typeof clientBillingApi.list>>;
 
 export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ section }) => {
+  const { settings } = useOutletContext<ClientBillingSettingsContext>();
   const { showToast } = useToast();
   const [data, setData] = useState<BillingData | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -153,6 +155,7 @@ export const ClientBillingPage: React.FC<{ section: keyof typeof TITLES }> = ({ 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 break-words text-sm">
                     <p><strong>{generatedBill.invoiceNumber}</strong> issued to {generatedBill.clientName}.</p>
+                    {settings?.gstin && <p className="mt-1 text-slate-600">Company GSTIN <strong className="text-slate-900">{settings.gstin}</strong></p>}
                     <p className="mt-1 text-slate-600">Balance due {formatCurrency(generatedBill.balanceInPaise / 100)}</p>
                   </div>
                   <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">

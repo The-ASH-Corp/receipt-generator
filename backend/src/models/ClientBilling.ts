@@ -66,6 +66,7 @@ export interface ClientBillingDefaults {
 export interface ClientBillingSettings {
   defaults?: ClientBillingDefaults;
   companyName?: string;
+  gstin?: string;
   logo: string;
   address: string;
   selectedBranch?: ClientBillingBranch;
@@ -82,6 +83,7 @@ const clientBillingSettingsSchema = new Schema<ClientBillingSettings & { _id: st
   _id: { type: String, required: true },
   defaults: Schema.Types.Mixed,
   companyName: { type: String, maxlength: MAX_COMPANY_NAME_LENGTH },
+  gstin: { type: String, match: /^(?:[A-Z0-9]{15})?$/ },
   logo: { type: String, default: '' },
   address: { type: String, default: '', maxlength: MAX_COMPANY_ADDRESS_LENGTH },
   selectedBranch: { type: String, enum: CLIENT_BILLING_BRANCHES },

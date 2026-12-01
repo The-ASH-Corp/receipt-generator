@@ -98,14 +98,16 @@ function resolveBillingConfiguration(saved: ClientBillingSettings | null) {
   const active = branches[selectedBranch];
   const logo = saved?.logo ?? '';
   const companyName = saved?.companyName ?? '';
+  const gstin = saved?.gstin ?? '';
   const defaultCompanyName = defaults.companyName;
   return {
     settings: {
-      companyName, defaultCompanyName, logo, selectedBranch, branches,
+      companyName, defaultCompanyName, gstin, logo, selectedBranch, branches,
       address: active.address, defaultAddress: active.defaults.address,
     },
     branding: {
       name: companyName || defaultCompanyName,
+      gstin,
       logo,
       branch: selectedBranch,
       address: active.address || active.defaults.address,
@@ -144,13 +146,19 @@ export const clientBillingService = {
     return (await getBillingConfiguration()).settings;
   },
 
-  async updateSettings({ companyName, logo, address, selectedBranch, branches }: Input) {
+  async updateSettings({ companyName, gstin, logo, address, selectedBranch, branches }: Input) {
     const changes: ClientBillingSettingsChanges = {};
     if (companyName !== undefined) {
       if (typeof companyName !== 'string' || companyName.trim().length > MAX_COMPANY_NAME_LENGTH) {
         throw new ClientBillingError('validation', `The company name must be ${MAX_COMPANY_NAME_LENGTH} characters or fewer.`);
       }
       changes.companyName = companyName.trim().replace(/\s+/g, ' ');
+    }
+    if (gstin !== undefined) {
+      if (typeof gstin !== 'string' || !/^(?:[A-Za-z0-9]{15})?$/.test(gstin.trim())) {
+        throw new ClientBillingError('validation', 'Enter a GSTIN with 15 letters and digits, or leave it blank.');
+      }
+      changes.gstin = gstin.trim().toUpperCase();
     }
     if (selectedBranch !== undefined) {
       if (!isBranch(selectedBranch)) throw new ClientBillingError('validation', 'Choose Tirur or Calicut.');
@@ -178,7 +186,7 @@ export const clientBillingService = {
       }
     }
     if (address === undefined && Object.keys(changes).length === 0) {
-      throw new ClientBillingError('validation', 'Provide a company name, logo, billing branch, or branch contact detail.');
+      throw new ClientBillingError('validation', 'Provide a company or branch setting to update.');
     }
 
     if (address !== undefined) {

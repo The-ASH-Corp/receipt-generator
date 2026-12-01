@@ -13,7 +13,7 @@ type InvoiceInput = Pick<InvoiceRecord, 'clientId' | 'clientName' | 'clientEmail
   'amountInPaise' | 'invoiceNumber' | 'invoiceDate' | 'gstRateBasisPoints' | 'gstInPaise' |
   'discountInPaise' | 'advanceInPaise'> & { items: ServiceItem[] };
 type ClientFilter = FilterQuery<ClientRecord>;
-export type ClientBillingSettingsChanges = Partial<Pick<ClientBillingSettings, 'companyName' | 'logo' | 'selectedBranch'>> &
+export type ClientBillingSettingsChanges = Partial<Pick<ClientBillingSettings, 'companyName' | 'gstin' | 'logo' | 'selectedBranch'>> &
   Partial<Record<`branches.${ClientBillingBranch}.${keyof ClientBillingContact}`, string>>;
 
 type ListOptions = {

@@ -33,6 +33,7 @@ interface HeaderDetails {
 
 export interface ClientBillingBranding {
   name: string;
+  gstin?: string;
   logo: string;
   branch: string;
   address: string;
@@ -43,7 +44,7 @@ export interface ClientBillingBranding {
 
 export function createClientBillingPdf(documentTitle: string, branding: ClientBillingBranding) {
   const { ink, muted, rule, accent, margin, bottomMargin } = billingPdfTheme;
-  const { name: businessName, logo, branch, address, phone, email, website } = branding;
+  const { name: businessName, gstin, logo, branch, address, phone, email, website } = branding;
   const doc = new PDFDocument({
     size: 'A4',
     margins: { top: 134, bottom: bottomMargin, left: margin, right: margin },
@@ -78,7 +79,8 @@ export function createClientBillingPdf(documentTitle: string, branding: ClientBi
         width: 150, height: 38, ellipsis: true,
       });
     }
-    const sender = [businessName, `${branch} Branch`, address, phone, email].filter(Boolean).join('\n');
+    const sender = [businessName, `${branch} Branch`, gstin && `GSTIN: ${gstin}`, address, phone, email]
+      .filter(Boolean).join('\n');
     const senderWidth = 168;
     const senderHeight = Math.min(290, Math.max(83, doc.font('Helvetica').fontSize(10)
       .heightOfString(sender, { width: senderWidth, lineGap: 2 }) + 1));

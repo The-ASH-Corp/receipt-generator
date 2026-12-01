@@ -1,6 +1,8 @@
 import { Download, Eye, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { useToast } from '../hooks/useToast';
+import type { ClientBillingSettingsContext } from '../layouts/AdminLayout';
 import { clientBillingApi } from '../services/clientBillingApi';
 import type { ClientBill, ClientPaymentReceipt } from '../services/clientBillingApi';
 import { formatCurrency, formatDate } from '../utils/formatters';
@@ -16,11 +18,13 @@ export function ClientPaymentReceiptActions({ invoice, receipt, compact = false 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const { showToast } = useToast();
+  const { settings } = useOutletContext<ClientBillingSettingsContext>();
   const [downloading, setDownloading] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const previousBalance = receipt.balanceAfterInPaise + receipt.amountInPaise;
   const details = [
     ['Invoice number', invoice.invoiceNumber],
+    ...(settings?.gstin ? [['Company GSTIN', settings.gstin]] : []),
     ['Client', invoice.clientName],
     ...(invoice.clientEmail ? [['Client email', invoice.clientEmail]] : []),
     ['Payment type', receipt.id === 'advance' ? 'Advance payment' : 'Invoice payment'],

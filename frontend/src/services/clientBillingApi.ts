@@ -95,6 +95,7 @@ export interface ClientBillingContact {
 export interface ClientBillingSettings {
   companyName: string;
   defaultCompanyName: string;
+  gstin: string;
   logo: string;
   selectedBranch: ClientBillingBranch;
   branches: Record<ClientBillingBranch, ClientBillingContact & { defaults: ClientBillingContact }>;
@@ -102,6 +103,7 @@ export interface ClientBillingSettings {
 
 export interface ClientBillingSettingsChanges {
   companyName?: string;
+  gstin?: string;
   logo?: string;
   selectedBranch?: ClientBillingBranch;
   branches?: Partial<Record<ClientBillingBranch, Partial<ClientBillingContact>>>;

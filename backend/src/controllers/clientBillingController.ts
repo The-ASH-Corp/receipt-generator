@@ -36,6 +36,16 @@ export const getBillingOverview = handle(async (_req, res) => {
   res.json({ success: true, data });
 });
 
+export const getClientBillingSettings = handle(async (_req, res) => {
+  const data = await clientBillingService.getSettings();
+  res.json({ success: true, data });
+});
+
+export const updateClientBillingSettings = handle(async (req, res) => {
+  const data = await clientBillingService.updateSettings(req.body ?? {});
+  res.json({ success: true, data });
+});
+
 export const listBillingClients = handle(async (req, res) => {
   const data = await clientBillingService.listClients(req.query);
   res.json({ success: true, data });

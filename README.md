@@ -68,7 +68,7 @@ student-fee-manager/
 
 ## Prerequisites & Database Configuration
 
-- **Node.js**: v18+ (tested with Node.js v22)
+- **Node.js**: v18.17+, v20.3+, or v22+
 - **MongoDB**:
   - Set `MONGODB_URI` in `backend/.env` (defaults to `mongodb://127.0.0.1:27017/student-fee-manager`).
   - MongoDB is required. If the database cannot be reached, the backend exits instead of reading or writing local fallback data. Start MongoDB or set `MONGODB_URI` to a reachable MongoDB instance before starting the backend.

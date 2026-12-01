@@ -1,21 +1,21 @@
-import type { ISettings } from '../models/Settings';
 import {
   billingPdfTheme,
   createClientBillingPdf,
   formatBillingPdfAmount,
   formatBillingPdfDate,
 } from './clientBillingPdf';
+import type { ClientBillingBranding } from './clientBillingPdf';
 import type { presentClientInvoice, StoredInvoice } from './clientInvoiceService';
 
 type Receipt = ReturnType<typeof presentClientInvoice<StoredInvoice>>['receipts'][number];
 type ReceiptInvoice = { invoiceNumber: string; clientName: string; clientEmail?: string | null };
 
-export function createClientReceiptPdf(invoice: ReceiptInvoice, receipt: Receipt, settings: ISettings | null) {
+export function createClientReceiptPdf(invoice: ReceiptInvoice, receipt: Receipt, branding: ClientBillingBranding) {
   const { ink, muted, margin } = billingPdfTheme;
   const { doc, contentWidth, drawHeader, line, drawTotals, drawFooter } =
-    createClientBillingPdf(`Payment Receipt ${receipt.receiptNumber}`, settings);
+    createClientBillingPdf(`Payment Receipt ${receipt.receiptNumber}`, branding);
 
-  drawHeader({
+  const tableTop = drawHeader({
     title: 'RECEIPT',
     fromLabel: 'ISSUED BY',
     toLabel: 'RECEIVED FROM',
@@ -23,8 +23,7 @@ export function createClientReceiptPdf(invoice: ReceiptInvoice, receipt: Receipt
     metadata: `Number: ${receipt.receiptNumber}\nInvoice: ${invoice.invoiceNumber}\nPayment date: ${formatBillingPdfDate(receipt.paymentDate)}`,
   });
 
-  const tableTop = 263;
-  const tableBottom = 425;
+  const tableBottom = Math.max(425, tableTop + 79);
   const descriptionX = margin + 6;
   const amountWidth = contentWidth - 12;
   line(tableTop, ink, 1.6);

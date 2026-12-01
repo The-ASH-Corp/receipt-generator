@@ -41,6 +41,7 @@ const CLIENT_NAV_ITEMS = [
   { to: '/client-billing/clients', label: 'Clients', icon: Users, end: true },
   { to: '/client-billing/bills', label: 'Invoice History', icon: FileText, end: true },
   { to: '/client-billing/generate', label: 'Generate Invoice', icon: Receipt, end: true },
+  { to: '/client-billing/settings', label: 'Settings', icon: Settings, end: true },
 ];
 
 export const AdminLayout: React.FC = () => {

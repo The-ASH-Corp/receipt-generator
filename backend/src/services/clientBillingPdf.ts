@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
-import type { ISettings } from '../models/Settings';
 
 export const billingPdfTheme = {
   ink: '#1b2e30',
@@ -32,9 +31,19 @@ interface HeaderDetails {
   metadata: string;
 }
 
-export function createClientBillingPdf(documentTitle: string, settings: ISettings | null) {
+export interface ClientBillingBranding {
+  name: string;
+  logo: string;
+  branch: string;
+  address: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+}
+
+export function createClientBillingPdf(documentTitle: string, branding: ClientBillingBranding) {
   const { ink, muted, rule, accent, margin, bottomMargin } = billingPdfTheme;
-  const businessName = settings?.academyName || 'Ash Academy';
+  const { name: businessName, logo, branch, address, phone, email, website } = branding;
   const doc = new PDFDocument({
     size: 'A4',
     margins: { top: 134, bottom: bottomMargin, left: margin, right: margin },
@@ -44,11 +53,6 @@ export function createClientBillingPdf(documentTitle: string, settings: ISetting
   const { width, height } = doc.page;
   const right = width - margin;
   const contentWidth = right - margin;
-  const branch = settings?.selectedBranch ? settings.branches?.[settings.selectedBranch] : undefined;
-  const address = branch?.address || settings?.address;
-  const phone = branch?.phone || settings?.phone;
-  const email = branch?.email || settings?.email;
-  const website = branch?.website || settings?.website;
 
   const line = (y: number, colour: string = rule, weight = 0.7) => {
     doc.lineWidth(weight).strokeColor(colour).moveTo(margin, y).lineTo(right, y).stroke();
@@ -58,29 +62,34 @@ export function createClientBillingPdf(documentTitle: string, settings: ISetting
     doc.polygon([width * 0.34, 0], [width, 0], [width, depth], [width * 0.43, depth]).fill(ink);
   };
 
-  const party = (label: string, details: string, x: number, columnWidth: number) => {
+  const party = (label: string, details: string, x: number, columnWidth: number, height = 83) => {
     doc.fillColor(ink).font('Helvetica-Bold').fontSize(10).text(label, x, 145, { width: columnWidth });
     doc.font('Helvetica').fontSize(10).text(details, x, 166, {
-      width: columnWidth, height: 83, lineGap: 2, ellipsis: true,
+      width: columnWidth, height, lineGap: 2, ellipsis: true,
     });
   };
 
   const drawHeader = ({ title, fromLabel, toLabel, recipient, metadata }: HeaderDetails) => {
     band(70);
-    if (existsSync(logoPath)) {
-      doc.image(logoPath, margin, 31, { fit: [115, 62] });
+    if (logo || existsSync(logoPath)) {
+      doc.image(logo || logoPath, margin, 31, { fit: [115, 62] });
     } else {
       doc.fillColor(ink).font('Helvetica-Bold').fontSize(14).text(businessName, margin, 45, {
         width: 150, height: 38, ellipsis: true,
       });
     }
-    party(fromLabel, [businessName, address, phone, email].filter(Boolean).join('\n'), margin + 6, 168);
+    const sender = [businessName, `${branch} Branch`, address, phone, email].filter(Boolean).join('\n');
+    const senderWidth = 168;
+    const senderHeight = Math.min(290, Math.max(83, doc.font('Helvetica').fontSize(10)
+      .heightOfString(sender, { width: senderWidth, lineGap: 2 }) + 1));
+    party(fromLabel, sender, margin + 6, senderWidth, senderHeight);
     party(toLabel, recipient, margin + 195, 151);
 
     const detailsX = margin + 375;
     const detailsWidth = right - detailsX - 5;
     doc.fillColor(ink).font('Helvetica-Bold').fontSize(31).text(title, detailsX, 124, { width: detailsWidth });
     doc.font('Helvetica').fontSize(10).text(metadata, detailsX, 168, { width: detailsWidth, lineGap: 2 });
+    return Math.max(263, 166 + senderHeight + 14);
   };
 
   const drawContinuationHeader = (title: string) => {

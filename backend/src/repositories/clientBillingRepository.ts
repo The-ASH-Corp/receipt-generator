@@ -1,6 +1,7 @@
 import { mongo, Types } from 'mongoose';
 import type { FilterQuery, InferSchemaType } from 'mongoose';
-import { BillingClient, ClientBill } from '../models/ClientBilling';
+import { BillingClient, ClientBill, ClientBillingSettingsModel } from '../models/ClientBilling';
+import type { ClientBillingBranch, ClientBillingContact, ClientBillingSettings } from '../models/ClientBilling';
 import { CounterModel } from '../models/Counter';
 import type { PaymentStatusType } from '../models/Student';
 import type { ServiceItem } from '../services/clientInvoiceService';
@@ -12,6 +13,8 @@ type InvoiceInput = Pick<InvoiceRecord, 'clientId' | 'clientName' | 'clientEmail
   'amountInPaise' | 'invoiceNumber' | 'invoiceDate' | 'gstRateBasisPoints' | 'gstInPaise' |
   'discountInPaise' | 'advanceInPaise'> & { items: ServiceItem[] };
 type ClientFilter = FilterQuery<ClientRecord>;
+export type ClientBillingSettingsChanges = Partial<Pick<ClientBillingSettings, 'logo' | 'selectedBranch'>> &
+  Partial<Record<`branches.${ClientBillingBranch}.${keyof ClientBillingContact}`, string>>;
 
 type ListOptions = {
   search: string;
@@ -20,12 +23,19 @@ type ListOptions = {
 };
 
 const recentFirst = { createdAt: -1, _id: -1 } as const;
+const settingsId = 'company';
 const recordedPaymentAmount = { $sum: '$payments.amountInPaise' };
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const clampPage = (page: number, pageSize: number, totalCount: number) =>
   Math.min(page, Math.max(1, Math.ceil(totalCount / pageSize)));
 
 export const clientBillingRepository = {
+  getSettings: () => ClientBillingSettingsModel.findById(settingsId).lean(),
+  updateSettings: (changes: ClientBillingSettingsChanges) =>
+    ClientBillingSettingsModel.findOneAndUpdate(
+      { _id: settingsId }, { $set: changes }, { upsert: true, new: true, runValidators: true },
+    ).lean(),
+
   listClients: () => BillingClient.find().sort({ name: 1 }).lean(),
   listInvoices: () => ClientBill.find().sort(recentFirst).lean(),
   findClient: (clientId: string) => BillingClient.findById(clientId).lean(),

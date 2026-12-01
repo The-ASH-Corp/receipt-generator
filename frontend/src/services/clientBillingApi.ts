@@ -81,6 +81,27 @@ interface ClientBillingData {
   bills: ClientBill[];
 }
 
+export const CLIENT_BILLING_BRANCHES = ['Tirur', 'Calicut'] as const;
+export type ClientBillingBranch = typeof CLIENT_BILLING_BRANCHES[number];
+
+export interface ClientBillingContact {
+  address: string;
+  email: string;
+  phone: string;
+}
+
+export interface ClientBillingSettings {
+  logo: string;
+  selectedBranch: ClientBillingBranch;
+  branches: Record<ClientBillingBranch, ClientBillingContact & { defaults: ClientBillingContact }>;
+}
+
+export interface ClientBillingSettingsChanges {
+  logo?: string;
+  selectedBranch?: ClientBillingBranch;
+  branches?: Partial<Record<ClientBillingBranch, Partial<ClientBillingContact>>>;
+}
+
 async function downloadPdf(path: string, filename: string) {
   const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
   const url = URL.createObjectURL(response.data);
@@ -94,6 +115,14 @@ async function downloadPdf(path: string, filename: string) {
 }
 
 export const clientBillingApi = {
+  async getSettings(signal: AbortSignal) {
+    const response = await apiClient.get<{ data: ClientBillingSettings }>('/client-billing/settings', { signal });
+    return response.data.data;
+  },
+  async updateSettings(changes: ClientBillingSettingsChanges) {
+    const response = await apiClient.patch<{ data: ClientBillingSettings }>('/client-billing/settings', changes);
+    return response.data.data;
+  },
   async list(signal: AbortSignal) {
     const response = await apiClient.get<{ data: ClientBillingData }>('/client-billing', { signal });
     return response.data.data;

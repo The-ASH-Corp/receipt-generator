@@ -42,3 +42,39 @@ const clientBillSchema = new Schema({
 clientBillSchema.index({ createdAt: -1, _id: -1 });
 
 export const ClientBill = model('ClientBill', clientBillSchema);
+
+export const MAX_COMPANY_ADDRESS_LENGTH = 300;
+export const CLIENT_BILLING_BRANCHES = ['Tirur', 'Calicut'] as const;
+export type ClientBillingBranch = typeof CLIENT_BILLING_BRANCHES[number];
+
+export interface ClientBillingContact {
+  address: string;
+  email: string;
+  phone: string;
+}
+
+export interface ClientBillingSettings {
+  logo: string;
+  address: string;
+  selectedBranch?: ClientBillingBranch;
+  branches?: Partial<Record<ClientBillingBranch, Partial<ClientBillingContact>>>;
+}
+
+const branchContactSchema = new Schema<Partial<ClientBillingContact>>({
+  address: { type: String, maxlength: MAX_COMPANY_ADDRESS_LENGTH },
+  email: { type: String, maxlength: 254 },
+  phone: { type: String, maxlength: 32 },
+}, { _id: false });
+
+const clientBillingSettingsSchema = new Schema<ClientBillingSettings & { _id: string }>({
+  _id: { type: String, required: true },
+  logo: { type: String, default: '' },
+  address: { type: String, default: '', maxlength: MAX_COMPANY_ADDRESS_LENGTH },
+  selectedBranch: { type: String, enum: CLIENT_BILLING_BRANCHES },
+  branches: {
+    Tirur: branchContactSchema,
+    Calicut: branchContactSchema,
+  },
+});
+
+export const ClientBillingSettingsModel = model('ClientBillingSettings', clientBillingSettingsSchema);

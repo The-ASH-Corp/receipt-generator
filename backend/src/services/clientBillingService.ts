@@ -1,4 +1,9 @@
+import sharp from 'sharp';
+import { CLIENT_BILLING_BRANCHES, MAX_COMPANY_ADDRESS_LENGTH } from '../models/ClientBilling';
+import type { ClientBillingBranch, ClientBillingContact, ClientBillingSettings } from '../models/ClientBilling';
+import type { ISettings } from '../models/Settings';
 import { clientBillingRepository } from '../repositories/clientBillingRepository';
+import type { ClientBillingSettingsChanges } from '../repositories/clientBillingRepository';
 import { createClientInvoicePdf } from './clientInvoicePdf';
 import {
   calculateGstInPaise,
@@ -23,9 +28,19 @@ export class ClientBillingError extends Error {
 }
 
 type Input = Record<string, unknown>;
+const maxLogoBytes = 1024 * 1024;
+const logoDataUrl = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/;
+const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
 const isInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value);
 const isRecordId = (value: unknown): value is string =>
   typeof value === 'string' && value.length === 24 && /^[\da-f]+$/i.test(value);
+const isBranch = (value: unknown): value is ClientBillingBranch =>
+  CLIENT_BILLING_BRANCHES.some((branch) => branch === value);
+const isInput = (value: unknown): value is Input => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isEmail = (value: string) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const isPhone = (value: string) =>
+  value.length <= 32 && /^\+?[\d ().-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, ''));
+const contactFields = ['address', 'email', 'phone'] as const;
 
 const parseListQuery = ({ search = '', page = '1', pageSize = '10' }: Input) => {
   if (typeof search !== 'string' || search.length > 254 ||
@@ -42,7 +57,145 @@ const findInvoice = async (id: string, missingMessage: string) => {
   return presentClientInvoice(bill);
 };
 
+async function normalizeCompanyLogo(logo: unknown) {
+  if (logo === '') return logo;
+
+  const invalidLogo = new ClientBillingError('validation', 'Upload a valid PNG or JPEG logo up to 1 MB.');
+  if (typeof logo !== 'string' || logo.length > 4 * Math.ceil(maxLogoBytes / 3) + 23) {
+    throw invalidLogo;
+  }
+  const match = logoDataUrl.exec(logo);
+  if (!match) throw invalidLogo;
+
+  const [, format, encoded] = match;
+  const image = Buffer.from(encoded, 'base64');
+  const matchesSignature = format === 'png'
+    ? image.subarray(0, 8).equals(pngSignature)
+    : image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff;
+  if (image.length > maxLogoBytes || !matchesSignature || image.toString('base64') !== encoded) {
+    throw invalidLogo;
+  }
+
+  try {
+    // Normalize before storage so PDFs embed a small, fully decoded image with the correct orientation.
+    const normalized = await sharp(image, { limitInputPixels: 16_000_000 })
+      .autoOrient()
+      .resize(460, 248, { fit: 'inside', withoutEnlargement: true })
+      .png()
+      .toBuffer();
+    return `data:image/png;base64,${normalized.toString('base64')}`;
+  } catch {
+    throw new ClientBillingError('validation', 'Choose a readable PNG or JPEG logo with at most 16 megapixels.');
+  }
+}
+
+function institutionBranch(institution: ISettings | null): ClientBillingBranch {
+  return isBranch(institution?.selectedBranch) ? institution.selectedBranch : 'Tirur';
+}
+
+function resolveBillingConfiguration(institution: ISettings | null, saved: ClientBillingSettings | null) {
+  const defaultBranch = institutionBranch(institution);
+  const selectedBranch = saved?.selectedBranch ?? defaultBranch;
+  const resolveContact = (branch: ClientBillingBranch) => {
+    const institutionContact = institution?.branches?.[branch];
+    const fallback = branch === defaultBranch ? institution : null;
+    const overrides = saved?.branches?.[branch];
+    return {
+      address: overrides?.address ?? (branch === defaultBranch ? saved?.address ?? '' : ''),
+      email: overrides?.email ?? '',
+      phone: overrides?.phone ?? '',
+      defaults: {
+        address: institutionContact?.address || fallback?.address || '',
+        email: institutionContact?.email || fallback?.email || '',
+        phone: institutionContact?.phone || fallback?.phone || '',
+      },
+    };
+  };
+  const branches = { Tirur: resolveContact('Tirur'), Calicut: resolveContact('Calicut') };
+  const active = branches[selectedBranch];
+  const logo = saved?.logo ?? '';
+  return {
+    settings: { logo, selectedBranch, branches, address: active.address, defaultAddress: active.defaults.address },
+    branding: {
+      name: institution?.academyName || 'Ash Academy',
+      logo,
+      branch: selectedBranch,
+      address: active.address || active.defaults.address,
+      phone: active.phone || active.defaults.phone,
+      email: active.email || active.defaults.email,
+      website: institution?.branches?.[selectedBranch]?.website || institution?.website,
+    },
+  };
+}
+
+async function getBillingConfiguration() {
+  const [institution, saved] = await Promise.all([
+    getInstitutionSettings(),
+    clientBillingRepository.getSettings(),
+  ]);
+  return resolveBillingConfiguration(institution, saved);
+}
+
+function parseBillingContact(branch: ClientBillingBranch, field: keyof ClientBillingContact, input: unknown): string {
+  const value = typeof input === 'string' ? input.trim() : null;
+  if (field === 'address') {
+    if (value === null || value.length > MAX_COMPANY_ADDRESS_LENGTH) {
+      throw new ClientBillingError('validation', `The ${branch} address must be ${MAX_COMPANY_ADDRESS_LENGTH} characters or fewer.`);
+    }
+    const lines = value.split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length > 6) throw new ClientBillingError('validation', `Use up to six lines for the ${branch} address.`);
+    return lines.join('\n');
+  }
+  if (field === 'email' && (value === null || (value && !isEmail(value)))) {
+    throw new ClientBillingError('validation', `Enter a valid email address for ${branch}.`);
+  }
+  if (field === 'phone' && (value === null || (value && !isPhone(value)))) {
+    throw new ClientBillingError('validation', `Enter a valid phone number with 7 to 15 digits for ${branch}.`);
+  }
+  return value ?? '';
+}
+
 export const clientBillingService = {
+  async getSettings() {
+    return (await getBillingConfiguration()).settings;
+  },
+
+  async updateSettings({ logo, address, selectedBranch, branches }: Input) {
+    const changes: ClientBillingSettingsChanges = {};
+    if (selectedBranch !== undefined) {
+      if (!isBranch(selectedBranch)) throw new ClientBillingError('validation', 'Choose Tirur or Calicut.');
+      changes.selectedBranch = selectedBranch;
+    }
+    if (branches !== undefined) {
+      if (!isInput(branches)) throw new ClientBillingError('validation', 'Provide valid branch details.');
+      for (const [branch, contact] of Object.entries(branches)) {
+        if (!isBranch(branch) || !isInput(contact) || Object.keys(contact).some((field) =>
+          !contactFields.some((allowed) => allowed === field))) {
+          throw new ClientBillingError('validation', 'Provide valid details for Tirur or Calicut.');
+        }
+        for (const field of contactFields) {
+          if (contact[field] !== undefined) {
+            changes[`branches.${branch}.${field}`] = parseBillingContact(branch, field, contact[field]);
+          }
+        }
+      }
+    }
+    if (logo !== undefined) changes.logo = await normalizeCompanyLogo(logo);
+    if (address === undefined && Object.keys(changes).length === 0) {
+      throw new ClientBillingError('validation', 'Provide a logo, billing branch, or branch contact detail.');
+    }
+
+    const institution = await getInstitutionSettings();
+    if (address !== undefined) {
+      const current = changes.selectedBranch ?? (await clientBillingRepository.getSettings())?.selectedBranch ??
+        institutionBranch(institution);
+      changes[`branches.${current}.address`] = parseBillingContact(current, 'address', address);
+    }
+    const saved = await clientBillingRepository.updateSettings(changes);
+    if (!saved) throw new Error('Could not save client billing settings.');
+    return resolveBillingConfiguration(institution, saved).settings;
+  },
+
   async getOverview() {
     const [clients, bills] = await Promise.all([
       clientBillingRepository.listClients(),
@@ -66,11 +219,10 @@ export const clientBillingService = {
     if (typeof name !== 'string' || !name.trim() || name.trim().length > 150) {
       throw new ClientBillingError('validation', 'Enter a client name.');
     }
-    if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (typeof email !== 'string' || !isEmail(email.trim())) {
       throw new ClientBillingError('validation', 'Enter a valid email address.');
     }
-    if (typeof phone !== 'string' || phone.trim().length > 32 || !/^\+?[\d ().-]+$/.test(phone.trim()) ||
-        !/^\d{7,15}$/.test(phone.replace(/\D/g, ''))) {
+    if (typeof phone !== 'string' || !isPhone(phone.trim())) {
       throw new ClientBillingError('validation', 'Enter a valid phone number with 7 to 15 digits.');
     }
     if (address !== undefined && (typeof address !== 'string' || address.trim().length > 500)) {
@@ -175,9 +327,10 @@ export const clientBillingService = {
 
   async getInvoicePdf(invoiceId: string) {
     const invoice = await findInvoice(invoiceId, 'Bill not found.');
+    const { branding } = await getBillingConfiguration();
     return {
       filename: `invoice-${invoice.invoiceNumber}.pdf`,
-      document: createClientInvoicePdf(invoice, await getInstitutionSettings()),
+      document: createClientInvoicePdf(invoice, branding),
     };
   },
 
@@ -185,9 +338,10 @@ export const clientBillingService = {
     const invoice = await findInvoice(invoiceId, 'Payment receipt not found.');
     const receipt = invoice.receipts.find(({ id }) => id === paymentId);
     if (!receipt) throw new ClientBillingError('not_found', 'Payment receipt not found.');
+    const { branding } = await getBillingConfiguration();
     return {
       filename: `receipt-${receipt.receiptNumber}.pdf`,
-      document: createClientReceiptPdf(invoice, receipt, await getInstitutionSettings()),
+      document: createClientReceiptPdf(invoice, receipt, branding),
     };
   },
 };

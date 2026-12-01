@@ -1,10 +1,10 @@
-import type { ISettings } from '../models/Settings';
 import {
   billingPdfTheme,
   createClientBillingPdf,
   formatBillingPdfAmount as amount,
   formatBillingPdfDate,
 } from './clientBillingPdf';
+import type { ClientBillingBranding } from './clientBillingPdf';
 import type { presentClientInvoice, StoredInvoice } from './clientInvoiceService';
 
 type Invoice = ReturnType<typeof presentClientInvoice<StoredInvoice>> & {
@@ -12,12 +12,12 @@ type Invoice = ReturnType<typeof presentClientInvoice<StoredInvoice>> & {
   clientEmail?: string | null;
 };
 
-export function createClientInvoicePdf(invoice: Invoice, settings: ISettings | null) {
+export function createClientInvoicePdf(invoice: Invoice, branding: ClientBillingBranding) {
   const { ink, muted, margin } = billingPdfTheme;
   const { doc, contentWidth, pageLimit, line, drawHeader, drawContinuationHeader, drawTotals, drawFooter } =
-    createClientBillingPdf(`Invoice ${invoice.invoiceNumber}`, settings);
+    createClientBillingPdf(`Invoice ${invoice.invoiceNumber}`, branding);
 
-  drawHeader({
+  const tableTop = drawHeader({
     title: 'INVOICE',
     fromLabel: 'BILL FROM',
     toLabel: 'BILL TO',
@@ -41,7 +41,6 @@ export function createClientInvoicePdf(invoice: Invoice, settings: ISettings | n
     line(top + 36);
   };
 
-  const tableTop = 263;
   const descriptionOptions = { width: columns[0].width, lineGap: 3 };
   tableHeader(tableTop);
   let rowTop = tableTop + 47;

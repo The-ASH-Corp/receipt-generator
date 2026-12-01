@@ -8,7 +8,7 @@ import type { ClientBillingSettingsContext } from '../layouts/AdminLayout';
 import { CLIENT_BILLING_BRANCHES, clientBillingApi } from '../services/clientBillingApi';
 import type { ClientBillingContact, ClientBillingSettings, ClientBillingSettingsChanges } from '../services/clientBillingApi';
 
-const fieldClass = 'block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 sm:text-sm';
+const fieldClass = 'block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600';
 const contactInputs = [
   { field: 'email', type: 'email', label: 'Email address', maxLength: 254, autoComplete: 'section-client-billing email' },
   { field: 'phone', type: 'tel', label: 'Phone number', maxLength: 32, autoComplete: 'section-client-billing tel' },
@@ -141,7 +141,7 @@ export function ClientBillingSettingsPage() {
       )}
 
       {settings && (
-        <form onSubmit={handleSave} aria-busy={saving} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <form onSubmit={handleSave} aria-busy={saving} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <fieldset disabled={saving || readingLogo} className="min-w-0 space-y-6">
             <div className="space-y-1.5">
               <label htmlFor="client-company-name" className="block text-sm font-semibold text-slate-800">
@@ -168,7 +168,7 @@ export function ClientBillingSettingsPage() {
             <div className="space-y-3">
               <p className="text-sm font-semibold text-slate-800">Company logo</p>
               <div className="flex flex-wrap items-center gap-4">
-                <div className="flex h-20 w-36 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2">
+                <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2 sm:w-36">
                   <img src={logo || '/ash-academy-logo.png'} alt="Company logo preview" className="max-h-full max-w-full object-contain" />
                 </div>
                 <div className="space-y-1">
@@ -253,7 +253,7 @@ export function ClientBillingSettingsPage() {
               <button
                 type="submit"
                 disabled={!hasChanges}
-                className="min-h-11 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+                className="min-h-11 w-full rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 sm:w-auto"
               >
                 {saving ? 'Saving…' : 'Save settings'}
               </button>

@@ -51,7 +51,10 @@ export function ClientPaymentReceiptActions({ invoice, receipt, compact = false 
 
   return (
     <>
-      <div className={`inline-flex items-center gap-1 ${compact ? 'shrink-0' : 'flex-wrap'}`}>
+      <div className={compact
+        ? 'inline-flex shrink-0 items-center gap-1'
+        : 'grid w-full grid-cols-2 items-stretch gap-2 sm:inline-flex sm:w-auto'}
+      >
         <button
           type="button"
           aria-haspopup="dialog"
@@ -62,7 +65,7 @@ export function ClientPaymentReceiptActions({ invoice, receipt, compact = false 
             dialogRef.current?.showModal();
           }}
         >
-          <Eye aria-hidden="true" className="h-4 w-4" />
+          <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
           {compact ? 'View' : 'View Receipt'}
         </button>
         <button
@@ -71,10 +74,10 @@ export function ClientPaymentReceiptActions({ invoice, receipt, compact = false 
           aria-label={`Download receipt ${receipt.receiptNumber} as PDF`}
           disabled={downloading}
           onClick={download}
-          className={`${actionClass} ${compact ? '' : 'border border-indigo-200 px-3'}`}
+          className={`${actionClass} ${compact ? '' : 'border border-indigo-200 py-2 text-center sm:px-3'}`}
         >
-          <Download aria-hidden="true" className="h-4 w-4" />
-          {!compact && 'Download Receipt'}
+          <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
+          {!compact && <><span className="sm:hidden">Download PDF</span><span className="hidden sm:inline">Download Receipt</span></>}
         </button>
       </div>
 

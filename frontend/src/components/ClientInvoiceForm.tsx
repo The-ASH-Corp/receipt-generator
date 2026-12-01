@@ -6,7 +6,7 @@ import type { PaymentStatus } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { InvoiceBreakdown } from './InvoiceBreakdown';
 
-const fieldClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm';
+const fieldClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base';
 
 const initialAmounts = { gst: '', discount: '', advance: '' };
 const newItem = (id: number) => ({ id, description: '', quantity: '1', unitPrice: '' });
@@ -103,7 +103,7 @@ export function ClientInvoiceForm({
   return (
     <form
       onSubmit={save}
-      className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+      className="grid min-w-0 gap-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
     >
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <div className="min-w-0 text-sm font-medium">
@@ -226,7 +226,7 @@ export function ClientInvoiceForm({
           );
         })}
       </div>
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-4 xl:self-start 2xl:top-6 2xl:[@media(min-height:700px)]:sticky">
         <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
           <h2 className="text-sm font-semibold text-indigo-900">Invoice summary</h2>
           <p className="text-xs text-slate-600">GST is applied after the discount.</p>

@@ -24,17 +24,24 @@ export interface ClientBillingSettingsContext {
   onSaved: (settings: ClientBillingSettings) => void;
 }
 
-const BillingSwitch: React.FC<{ destination: string; onClick: () => void }> = ({
+const BillingSwitch: React.FC<{ destination: string; onClick: () => void; compact?: boolean }> = ({
   destination,
   onClick,
+  compact,
 }) => (
   <button
     type="button"
     onClick={onClick}
-    className="inline-flex items-center gap-2 rounded-lg border border-indigo-700 bg-indigo-900 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+    aria-label={`Switch to ${destination}`}
+    className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-indigo-700 bg-indigo-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${compact ? 'min-h-11 py-2' : 'py-1.5'}`}
   >
     <ArrowRightLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-    Switch to {destination}
+    {compact ? (
+      <>
+        <span className="sm:hidden">Switch</span>
+        <span className="hidden sm:inline">Switch to {destination}</span>
+      </>
+    ) : `Switch to ${destination}`}
   </button>
 );
 
@@ -65,6 +72,9 @@ export const AdminLayout: React.FC = () => {
   const [clientSettingsAttempt, setClientSettingsAttempt] = useState(0);
   const switchDialog = useRef<HTMLDialogElement>(null);
   const cancelSwitchButton = useRef<HTMLButtonElement>(null);
+  const mobileMenu = useRef<HTMLDialogElement>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {
     if (!isClientBilling) return;
@@ -96,7 +106,17 @@ export const AdminLayout: React.FC = () => {
 
   useEffect(() => {
     if (switchDialog.current?.open) switchDialog.current.close();
+    if (mobileMenu.current?.open) mobileMenu.current.close();
   }, [pathname]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches && mobileMenu.current?.open) mobileMenu.current.close();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
 
   const requestSwitch = () => {
     switchDialog.current?.showModal();
@@ -105,15 +125,11 @@ export const AdminLayout: React.FC = () => {
 
   const confirmSwitch = () => {
     switchDialog.current?.close();
-    setMobileMenuOpen(false);
     navigate(isClientBilling ? '/' : '/client-billing');
   };
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const handleConfirmLogout = () => {
     setShowLogoutConfirm(false);
-    setMobileMenuOpen(false);
     logout();
     navigate('/login');
   };
@@ -190,44 +206,60 @@ export const AdminLayout: React.FC = () => {
       </aside>
 
       {/* Mobile Header & Drawer */}
-      <div className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-indigo-950 text-white shadow-md">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="w-8 h-8 shrink-0 rounded-lg bg-white flex items-center justify-center overflow-hidden p-0.5">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-indigo-950 px-3 py-2 text-white shadow-md sm:px-5 lg:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5">
             <img
               src={brandingLogo}
               alt=""
               className="w-full h-full object-contain"
             />
           </div>
-          <div className="min-w-0 space-y-1.5">
-            <div>
-              <p className="font-bold text-sm">ASH BILLING</p>
-              <p className="truncate text-xs text-indigo-300">{brandingName}</p>
-            </div>
-            <BillingSwitch destination={destination} onClick={requestSwitch} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">{isClientBilling ? 'Client Billing' : 'Student Billing'}</p>
+            <p className="truncate text-xs text-indigo-300">{brandingName}</p>
           </div>
         </div>
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-lg text-indigo-200 hover:text-white"
-        >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
-      </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <BillingSwitch compact destination={destination} onClick={requestSwitch} />
+          <button
+            type="button"
+            aria-label="Open navigation"
+            aria-haspopup="dialog"
+            aria-controls="mobile-navigation"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => {
+              mobileMenu.current?.showModal();
+              setMobileMenuOpen(true);
+            }}
+            className="grid h-11 w-11 place-items-center rounded-lg text-indigo-200 hover:bg-indigo-900 hover:text-white"
+          >
+            <Menu aria-hidden="true" className="h-5 w-5" />
+          </button>
+        </div>
+      </header>
 
-      {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs">
-          <div className="w-64 h-full bg-indigo-950 text-white flex flex-col p-4">
-            <div className="flex items-center justify-between pb-4 border-b border-indigo-900">
+      <dialog
+        id="mobile-navigation"
+        ref={mobileMenu}
+        aria-label="Billing navigation"
+        onClose={() => setMobileMenuOpen(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) mobileMenu.current?.close(); }}
+        className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-[min(19rem,calc(100%-2rem))] max-w-none overflow-hidden bg-indigo-950 p-0 text-white backdrop:bg-slate-950/60 lg:hidden"
+      >
+          <div className="flex h-full min-h-0 flex-col p-4">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-indigo-900 pb-2">
               <span className="min-w-0 truncate font-bold text-sm">{brandingName}</span>
               <button
-                onClick={() => setMobileMenuOpen(false)}
-                className="p-1 text-indigo-300"
+                type="button"
+                aria-label="Close navigation"
+                onClick={() => mobileMenu.current?.close()}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-indigo-300 hover:bg-indigo-900 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex-1 py-4 space-y-1">
+            <nav aria-label="Billing pages" className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-4">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -235,9 +267,9 @@ export const AdminLayout: React.FC = () => {
                     key={item.to}
                     to={item.to}
                     end={item.end}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => mobileMenu.current?.close()}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold ${
+                      `flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
                         isActive
                           ? 'bg-indigo-600 text-white'
                           : 'text-indigo-200 hover:bg-indigo-900/60'
@@ -251,15 +283,18 @@ export const AdminLayout: React.FC = () => {
               })}
             </nav>
             <button
-              onClick={() => setShowLogoutConfirm(true)}
-              className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-900/80 text-indigo-200 hover:text-white text-sm font-semibold"
+              type="button"
+              onClick={() => {
+                mobileMenu.current?.close();
+                setShowLogoutConfirm(true);
+              }}
+              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-indigo-900/80 px-3.5 py-2.5 text-sm font-semibold text-indigo-200 hover:text-white"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign Out</span>
             </button>
           </div>
-        </div>
-      )}
+      </dialog>
 
       <dialog
         ref={switchDialog}
@@ -332,8 +367,8 @@ export const AdminLayout: React.FC = () => {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
-       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-4 min-[375px]:px-4 sm:p-6 xl:p-8">
           <Outlet context={{
             settings: clientSettings,
             loadFailed: clientSettingsLoadFailed,

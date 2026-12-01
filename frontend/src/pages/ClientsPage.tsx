@@ -7,7 +7,7 @@ import { clientBillingApi } from '../services/clientBillingApi';
 import type { ClientListQuery } from '../services/clientBillingApi';
 
 const initialQuery: ClientListQuery = { search: '', address: 'all', contact: 'all', page: 1 };
-const fieldClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 sm:text-sm';
+const fieldClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600';
 
 export function ClientsPage() {
   const [query, setQuery] = useState(initialQuery);
@@ -24,8 +24,8 @@ export function ClientsPage() {
         <AddClientModal onCreated={reload} />
       </header>
 
-      <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <label className="min-w-0 text-sm font-semibold text-slate-700 sm:col-span-2 xl:col-span-1">
+      <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm min-[400px]:grid-cols-2 sm:p-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <label className="min-w-0 text-sm font-semibold text-slate-700 min-[400px]:col-span-2 xl:col-span-1">
           Search clients
           <span className="relative block">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -95,7 +95,7 @@ export function ClientsPage() {
             <>
               <ul aria-label="Clients" className="divide-y divide-slate-200 px-4 sm:px-5">
                 {result.clients.map((client) => (
-                  <li key={client._id} className="break-words py-3">
+                  <li key={client._id} className="py-3 [overflow-wrap:anywhere]">
                     <p className="text-sm font-semibold">{client.name}</p>
                     {client.email && <p className="text-sm text-slate-600">{client.email}</p>}
                     {client.phone && <p className="text-sm text-slate-600">{client.phone}</p>}
